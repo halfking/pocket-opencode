@@ -210,7 +210,7 @@
 
           <button
             class="login-btn"
-            :disabled="!username || !password || loading"
+            :disabled="loading"
             @click="handleLogin"
           >
             {{ loading ? '登录中...' : '登录' }}
