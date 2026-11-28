@@ -55,7 +55,9 @@ jobs:
     timeout-minutes: 30
     env:
       POCKET_DEV_PASS: ${{ secrets.POCKET_DEV_PASS != '' && secrets.POCKET_DEV_PASS || 'ci-dev-pass-2026' }}
+      POCKET_DEV_USER: 'admin'
       POCKET_MASTER: ${{ secrets.POCKET_MASTER != '' && secrets.POCKET_MASTER || 'ci-master-2026' }}
+      # Maestro flow 填表用 POCKET_DEV_USER/DEV_PASS（run-maestro-suite.sh -e 转发）；
       # 后端读的是 POCKET_AUTH_PASS（devBypassCredentials）；
       # 必须与 POCKET_DEV_PASS 同值 —— run 46064915632 实证漏配后
       # dev bypass 关闭，登录 401，flow 卡在登录后断言 120s 超时。
@@ -185,7 +187,9 @@ jobs:
     needs: smoke-test
     env:
       POCKET_DEV_PASS: ${{ secrets.POCKET_DEV_PASS != '' && secrets.POCKET_DEV_PASS || 'ci-dev-pass-2026' }}
+      POCKET_DEV_USER: 'admin'
       POCKET_MASTER: ${{ secrets.POCKET_MASTER != '' && secrets.POCKET_MASTER || 'ci-master-2026' }}
+      # Maestro flow 填表用 POCKET_DEV_USER/DEV_PASS（run-maestro-suite.sh -e 转发）；
       # 后端读的是 POCKET_AUTH_PASS（devBypassCredentials）；
       # 必须与 POCKET_DEV_PASS 同值 —— run 46064915632 实证漏配后
       # dev bypass 关闭，登录 401，flow 卡在登录后断言 120s 超时。
@@ -313,7 +317,9 @@ jobs:
     needs: smoke-test
     env:
       POCKET_DEV_PASS: ${{ secrets.POCKET_DEV_PASS != '' && secrets.POCKET_DEV_PASS || 'ci-dev-pass-2026' }}
+      POCKET_DEV_USER: 'admin'
       POCKET_MASTER: ${{ secrets.POCKET_MASTER != '' && secrets.POCKET_MASTER || 'ci-master-2026' }}
+      # Maestro flow 填表用 POCKET_DEV_USER/DEV_PASS（run-maestro-suite.sh -e 转发）；
       # 后端读的是 POCKET_AUTH_PASS（devBypassCredentials）；
       # 必须与 POCKET_DEV_PASS 同值 —— run 46064915632 实证漏配后
       # dev bypass 关闭，登录 401，flow 卡在登录后断言 120s 超时。
