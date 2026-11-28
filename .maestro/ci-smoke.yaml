@@ -58,8 +58,7 @@ appId: com.kaixuan.opencode.pocket
 #    E2E 按钮点击都不触发 @click/@submit/@keyup）。
 #    前端已改为测试模式自动登录：onMounted 延迟 3 秒后从 DOM 读取
 #    Maestro 填入的凭据并自动触发登录，完全不依赖 Maestro 点击。
-#    这里只需等待密码填充完成，然后等待登录成功。
-- wait: 1000
+#    这里直接等待登录成功（extendedWaitUntil timeout 120s 足够）。
 # 登录成功 → 要么进外壳（打开菜单/Open menu），要么弹主密码创建
 # （hasMasterPassword 标志在 clearState 后必为 false ⇒ D-2 态）
 - extendedWaitUntil:
