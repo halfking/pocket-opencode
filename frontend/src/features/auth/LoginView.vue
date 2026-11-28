@@ -223,14 +223,14 @@
             <!-- ⚠️ 2026-11-29 E2E 测试专用：Maestro 在 CI WebView 中无法触发
                  任何 Vue 事件（@click/@submit/@keyup 全部失败，18+ 次实证）。
                  隐藏按钮供 Maestro tapOn aria-label 触发，直接用测试凭据
-                 调用 doLogin，完全绕过交互限制。生产不可见（opacity:0 +
-                 pointer-events:none），不影响正常用户。 -->
+                 调用 doLogin，完全绕过交互限制。生产不可见（opacity:0）。
+                 ⚠️ 不能用 pointer-events:none，会阻止 Maestro 点击。 -->
             <button
               v-if="isE2EMode"
               type="button"
               class="e2e-auto-login-btn"
               aria-label="e2e-auto-login"
-              style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;"
+              style="position:absolute;top:0;left:0;opacity:0;width:50px;height:50px;z-index:9999;"
               @click="e2eAutoLogin"
             >
               E2E Auto Login
