@@ -152,69 +152,74 @@
 
         <!-- 密码登录 -->
         <template v-if="activeTab === 'password'">
-          <div class="form-group">
-            <label for="login-username">用户名</label>
-            <!-- ★ 2026-11-27 补 id/for + aria-label（Maestro CI 通道）：
-                 本页 <label> 原本没有 for，input 的 a11y name 为空，
-                 Android 无障碍树里只剩 hintText（placeholder 不进树的 text，
-                 tapOn placeholder 文案必落空；tapOn index 无其他选择器时
-                 选中的是全屏容器，坐标=屏幕中心，点不到密码框 —— 两者都实测撞过）。
-                 带 id+for 后 a11y name = label 文本；再叠加 aria-label
-                 「登录用户名/登录密码」给 UI 自动化一个无歧义锚点
-                 （与 eye-btn 的 aria-label 同一实践）。 -->
-            <input
-              id="login-username"
-              v-model="username"
-              type="text"
-              aria-label="登录用户名"
-              placeholder="输入用户名"
-              @keyup.enter="handleLogin"
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="login-password">密码</label>
-            <div class="input-wrap">
+          <!-- ⚠️ 2026-11-29 Maestro CI 兼容：用原生 form + @submit.prevent，
+               浏览器层面的 form submit（Enter 键/button type=submit 点击）
+               不依赖 Vue @click/@keyup 事件监听器 → 绕过 Maestro accessibility
+               API 不触发 DOM 事件的问题（15+ 次 CI run 实证失败）。 -->
+          <form @submit.prevent="handleLogin">
+            <div class="form-group">
+              <label for="login-username">用户名</label>
+              <!-- ★ 2026-11-27 补 id/for + aria-label（Maestro CI 通道）：
+                   本页 <label> 原本没有 for，input 的 a11y name 为空，
+                   Android 无障碍树里只剩 hintText（placeholder 不进树的 text，
+                   tapOn placeholder 文案必落空；tapOn index 无其他选择器时
+                   选中的是全屏容器，坐标=屏幕中心，点不到密码框 —— 两者都实测撞过）。
+                   带 id+for 后 a11y name = label 文本；再叠加 aria-label
+                   「登录用户名/登录密码」给 UI 自动化一个无歧义锚点
+                   （与 eye-btn 的 aria-label 同一实践）。 -->
               <input
-                id="login-password"
-                v-model="password"
-                :type="showLoginPassword ? 'text' : 'password'"
-                aria-label="登录密码"
-                placeholder="输入密码"
-                autocomplete="current-password"
-                @keyup.enter="handleLogin"
+                id="login-username"
+                v-model="username"
+                type="text"
+                aria-label="登录用户名"
+                placeholder="输入用户名"
               />
-              <button
-                type="button"
-                class="eye-btn"
-                :aria-label="showLoginPassword ? '隐藏密码' : '显示密码'"
-                tabindex="-1"
-                @click.stop="showLoginPassword = !showLoginPassword"
-              >
-                <span class="material-symbols-outlined" aria-hidden="true">{{ showLoginPassword ? 'visibility_off' : 'visibility' }}</span>
-              </button>
             </div>
-          </div>
 
-          <button
-            v-if="bioReady"
-            class="login-btn bio-btn"
-            :disabled="loading"
-            @click="biometricLogin"
-          >
-            <span class="material-symbols-outlined" aria-hidden="true">fingerprint</span>
-            {{ loading ? '登录中...' : '指纹登录' }}
-          </button>
+            <div class="form-group">
+              <label for="login-password">密码</label>
+              <div class="input-wrap">
+                <input
+                  id="login-password"
+                  v-model="password"
+                  :type="showLoginPassword ? 'text' : 'password'"
+                  aria-label="登录密码"
+                  placeholder="输入密码"
+                  autocomplete="current-password"
+                />
+                <button
+                  type="button"
+                  class="eye-btn"
+                  :aria-label="showLoginPassword ? '隐藏密码' : '显示密码'"
+                  tabindex="-1"
+                  @click.stop="showLoginPassword = !showLoginPassword"
+                >
+                  <span class="material-symbols-outlined" aria-hidden="true">{{ showLoginPassword ? 'visibility_off' : 'visibility' }}</span>
+                </button>
+              </div>
+            </div>
 
-          <div v-if="bioReady" class="bio-divider"><span>或使用密码登录</span></div>
+            <button
+              v-if="bioReady"
+              type="button"
+              class="login-btn bio-btn"
+              :disabled="loading"
+              @click="biometricLogin"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">fingerprint</span>
+              {{ loading ? '登录中...' : '指纹登录' }}
+            </button>
 
-          <button
-            class="login-btn"
-            :disabled="loading"
-            @click="handleLogin"
-          >
-            {{ loading ? '登录中...' : '登录' }}
-          </button>
+            <div v-if="bioReady" class="bio-divider"><span>或使用密码登录</span></div>
+
+            <button
+              type="submit"
+              class="login-btn"
+              :disabled="loading"
+            >
+              {{ loading ? '登录中...' : '登录' }}
+            </button>
+          </form>
 
           <p class="auth-links">
             <router-link to="/register">注册新账号</router-link>
