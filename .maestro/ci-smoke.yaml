@@ -116,7 +116,11 @@ appId: com.kaixuan.opencode.pocket
       - extendedWaitUntil:
           visible: { text: "登录", enabled: true }
           timeout: 20000
-      - pressKey: Enter
+      # ⚠️ 2026-11-28 CI 实证（run 46146780200）：pressKey: Enter 后
+      #    120s 超时等"打开菜单|创建主密码"，后端日志 0 个 login 请求到达
+      #    （version API 通了说明网络没问题）→ Enter 键的 @keyup.enter
+      #    绑定在 CI WebView 上可能失效。改用直接点登录按钮（点击必触发）。
+      - tapOn: { text: "登录", enabled: true }
       # 登录成功 → 要么进外壳（打开菜单/Open menu），要么弹主密码创建
       # （hasMasterPassword 标志在 clearState 后必为 false ⇒ D-2 态）
       - extendedWaitUntil:
