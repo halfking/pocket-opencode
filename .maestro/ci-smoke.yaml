@@ -111,16 +111,13 @@ appId: com.kaixuan.opencode.pocket
       - tapOn: ".*登录密码.*"
       - eraseText
       - inputText: ${POCKET_DEV_PASS}
-      # ⚠️ 2026-11-28 根因：Maestro inputText 不触发 Vue v-model 依赖的
-      #    input/change/blur 事件 → username.value/password.value 仍空 →
-      #    handleLogin 行814-816 提前 return。必须主动触发密码框失焦。
-      #    tapOn 静态 tab 标题"密码登录"（已在此 tab，点击无副作用），
-      #    触发当前 focus 元素（密码框）blur → v-model 更新。
-      - tapOn: ".*密码登录.*"
-      - extendedWaitUntil:
-          visible: { text: "登录", enabled: true }
-          timeout: 20000
-      - tapOn: { text: "登录", enabled: true }
+      # ⚠️ 2026-11-29 根因最终定位：Maestro tapOn 在 WebView 中通过
+      #    accessibility API 工作，不触发 DOM click 事件 → @click 绑定
+      #    不会被调用 → handleLogin 完全没执行 → 后端 0 个请求（run
+      #    46187631026 实证：即使 DOM fallback 已落地仍然失败）。
+      #    改用 pressKey: Enter：密码框有 @keyup.enter="handleLogin"
+      #    绑定，keyup 事件更底层应该能触发 + DOM fallback 读取值。
+      - pressKey: Enter
       # 登录成功 → 要么进外壳（打开菜单/Open menu），要么弹主密码创建
       # （hasMasterPassword 标志在 clearState 后必为 false ⇒ D-2 态）
       - extendedWaitUntil:
