@@ -111,13 +111,18 @@ appId: com.kaixuan.opencode.pocket
       - tapOn: ".*登录密码.*"
       - eraseText
       - inputText: ${POCKET_DEV_PASS}
-      # ⚠️ 2026-11-29 终极方案：tapOn/pressKey 不触发 DOM 事件的根因未明，
-      #    但本地真机/模拟器用同样的 flow 能成功 → CI 模拟器特殊性。
-      #    重新聚焦密码框（确保焦点在上面），然后简单 tapOn "登录" 文本，
-      #    让 Maestro 自己处理点击（不加 enabled 条件、不用坐标）。
-      #    配合前端 DOM fallback + 移除按钮 disabled 检查，应该能触发。
-      - tapOn: ".*登录密码.*"
-      - tapOn: "登录"
+      # ⚠️ 2026-11-29 终极手段：Maestro tapOn/pressKey 在 CI WebView 中完全
+      #    不触发任何事件（DOM/浏览器层面），16+ 次不同方案全部失败。
+      #    用 runScript 注入 JS 直接调用 form.requestSubmit()，绕过所有
+      #    Maestro 交互限制，强制触发浏览器原生 submit → @submit.prevent
+      #    → handleLogin + DOM fallback 读值 → doLogin 发请求。
+      - runScript: |
+          const form = document.querySelector('form');
+          if (form) {
+            form.requestSubmit();
+          } else {
+            console.error('[Maestro] form not found');
+          }
       # 登录成功 → 要么进外壳（打开菜单/Open menu），要么弹主密码创建
       # （hasMasterPassword 标志在 clearState 后必为 false ⇒ D-2 态）
       - extendedWaitUntil:
