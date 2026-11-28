@@ -811,11 +811,26 @@ function onMasterPasswordCreated() {
 }
 
 async function handleLogin() {
-  if (!username.value || !password.value) {
+  // ⚠️ 2026-11-28 Maestro E2E 兼容：Maestro inputText 直接改 DOM input.value
+  //    但不触发 Vue v-model 依赖的 input/change/blur 事件 → username.value/
+  //    password.value 保持空 → 下面的检查提前 return 不发请求（CI run
+  //    46153603623 等实证：后端 0 个 login 请求）。
+  //    fallback：响应式变量空时从 DOM 读实际值（Maestro 确实改了 DOM）。
+  //    生产环境 v-model 正常，此 fallback 不触发；仅为 CI 测试兼容。
+  let u = username.value
+  let p = password.value
+  if (!u || !p) {
+    // 尝试从 DOM 读取（LoginView 的 input 有 aria-label）
+    const usernameInput = document.querySelector<HTMLInputElement>('input[aria-label*="用户名"]')
+    const passwordInput = document.querySelector<HTMLInputElement>('input[aria-label*="密码"][type="password"]')
+    u = u || usernameInput?.value || ''
+    p = p || passwordInput?.value || ''
+  }
+  if (!u || !p) {
     error.value = '请输入用户名和密码'
     return
   }
-  await doLogin(username.value, password.value, { fromBiometric: false })
+  await doLogin(u, p, { fromBiometric: false })
 }
 
 /** 指纹登录：验证通过后取回本机绑定凭据走同一登录流程。 */
