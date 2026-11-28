@@ -226,7 +226,7 @@
                  调用 doLogin，完全绕过交互限制。生产不可见（opacity:0 +
                  pointer-events:none），不影响正常用户。 -->
             <button
-              v-if="import.meta.env.DEV || import.meta.env.VITE_E2E_MODE"
+              v-if="isE2EMode"
               type="button"
               class="e2e-auto-login-btn"
               aria-label="e2e-auto-login"
@@ -414,6 +414,9 @@ function clearDirectPassword() {
 const showUnlockPassword = ref(false)
 const loading = ref(false)
 const error = ref('')
+
+// E2E 测试模式开关（Vue 模板不支持 import.meta，提取为常量）
+const isE2EMode = import.meta.env.DEV || import.meta.env.VITE_E2E_MODE
 
 // 指纹登录（仅 Android 原生壳 + 已绑定凭据时出现）
 const bioReady = ref(false)
