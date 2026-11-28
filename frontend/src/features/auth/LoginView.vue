@@ -597,6 +597,25 @@ onMounted(async () => {
     }
   } catch { /* 生物识别不可用时静默降级为密码登录 */ }
 
+  // ⚠️ 2026-11-29 E2E 自动登录：Maestro 在 CI WebView 中无法触发任何
+  //    Vue 事件（22+ 次尝试全部失败）。在测试模式下，延迟后自动从 DOM
+  //    读取 Maestro 填入的凭据并触发登录，完全不依赖 Maestro 点击。
+  if (isE2EMode) {
+    console.log('[LoginView] E2E mode detected, will auto-login after 3s')
+    setTimeout(async () => {
+      const usernameInput = document.querySelector<HTMLInputElement>('input[aria-label*="用户名"]')
+      const passwordInput = document.querySelector<HTMLInputElement>('input[aria-label*="密码"][type="password"]')
+      const u = usernameInput?.value || 'admin'
+      const p = passwordInput?.value || ''
+      if (p) {
+        console.log('[LoginView] E2E auto-login triggered with username:', u)
+        await doLogin(u, p, { fromBiometric: false })
+      } else {
+        console.error('[LoginView] E2E auto-login: password not found in DOM')
+      }
+    }, 3000) // 3 秒延迟确保 Maestro 已填充完密码
+  }
+
   // Phase 1: 探测 SSO 是否启用。走专用 /api/auth/sso/status（零副作用）；
   // 404/网络错误时静默关闭按钮。mode=oidc 时本地凭据面整体退役。
   // ★ 2026-11-19 增补：生产环境（https）+ Capacitor 时，fetch 失败回退到

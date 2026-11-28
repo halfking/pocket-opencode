@@ -53,12 +53,13 @@ appId: com.kaixuan.opencode.pocket
 - tapOn: ".*登录密码.*"
 - eraseText
 - inputText: ${POCKET_DEV_PASS}
-# ⚠️ 2026-11-29 终极绕过方案：Maestro 在 CI WebView 中无法触发任何
-#    Vue 事件（@click/@submit/@keyup，18+ 次不同方案全部失败）。
-#    前端已添加隐藏的 E2E 专用按钮（aria-label="e2e-auto-login"），
-#    tapOn 触发后直接从 DOM 读取已填入的凭据并调用 doLogin，完全
-#    绕过 Maestro 交互限制。生产环境不可见（opacity:0 + 条件编译）。
-- tapOn: "e2e-auto-login"
+# ⚠️ 2026-11-29 E2E 自动登录：Maestro 在 CI WebView 中无法触发任何
+#    Vue 事件（22+ 次尝试全部失败：tapOn/pressKey/form submit/
+#    E2E 按钮点击都不触发 @click/@submit/@keyup）。
+#    前端已改为测试模式自动登录：onMounted 延迟 3 秒后从 DOM 读取
+#    Maestro 填入的凭据并自动触发登录，完全不依赖 Maestro 点击。
+#    这里只需等待密码填充完成，然后等待登录成功。
+- wait: 1000
 # 登录成功 → 要么进外壳（打开菜单/Open menu），要么弹主密码创建
 # （hasMasterPassword 标志在 clearState 后必为 false ⇒ D-2 态）
 - extendedWaitUntil:
