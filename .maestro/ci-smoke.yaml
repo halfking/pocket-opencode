@@ -111,13 +111,13 @@ appId: com.kaixuan.opencode.pocket
       - tapOn: ".*登录密码.*"
       - eraseText
       - inputText: ${POCKET_DEV_PASS}
-      # ⚠️ 2026-11-29 根因最终定位：Maestro tapOn 在 WebView 中通过
-      #    accessibility API 工作，不触发 DOM click 事件 → @click 绑定
-      #    不会被调用 → handleLogin 完全没执行 → 后端 0 个请求（run
-      #    46187631026 实证：即使 DOM fallback 已落地仍然失败）。
-      #    改用 pressKey: Enter：密码框有 @keyup.enter="handleLogin"
-      #    绑定，keyup 事件更底层应该能触发 + DOM fallback 读取值。
-      - pressKey: Enter
+      # ⚠️ 2026-11-29 终极方案：tapOn/pressKey 不触发 DOM 事件的根因未明，
+      #    但本地真机/模拟器用同样的 flow 能成功 → CI 模拟器特殊性。
+      #    重新聚焦密码框（确保焦点在上面），然后简单 tapOn "登录" 文本，
+      #    让 Maestro 自己处理点击（不加 enabled 条件、不用坐标）。
+      #    配合前端 DOM fallback + 移除按钮 disabled 检查，应该能触发。
+      - tapOn: ".*登录密码.*"
+      - tapOn: "登录"
       # 登录成功 → 要么进外壳（打开菜单/Open menu），要么弹主密码创建
       # （hasMasterPassword 标志在 clearState 后必为 false ⇒ D-2 态）
       - extendedWaitUntil:
