@@ -56,11 +56,11 @@ appId: com.kaixuan.opencode.pocket
 # 提交：前端已改用原生 form + @submit.prevent + DOM fallback，
 # 按钮无 disabled 检查。Enter 键应该触发浏览器原生 submit。
 - pressKey: Enter
-      # 登录成功 → 要么进外壳（打开菜单/Open menu），要么弹主密码创建
-      # （hasMasterPassword 标志在 clearState 后必为 false ⇒ D-2 态）
-      - extendedWaitUntil:
-          visible: ".*打开菜单.*|.*Open menu.*|.*创建主密码.*"
-          timeout: 120000
+# 登录成功 → 要么进外壳（打开菜单/Open menu），要么弹主密码创建
+# （hasMasterPassword 标志在 clearState 后必为 false ⇒ D-2 态）
+- extendedWaitUntil:
+    visible: ".*打开菜单.*|.*Open menu.*|.*创建主密码.*"
+    timeout: 120000
 
 # ── D-2 态：这次登录触发的「创建主密码」 ──
 # ⚠️ 必须判两次（_login.yaml 的纪律）：D-1 管开场残留，D-2 管刚登录完才弹。
