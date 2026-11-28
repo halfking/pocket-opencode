@@ -118,7 +118,9 @@ jobs:
           # 构建期烘入模拟器→宿主机的 API base（见文件头注 4）。
           # CAP_ANDROID_SCHEME=http：BUG-F 守卫拦「明文 http base + https 壳」
           # （ws:// 被 Chromium>=111 硬阻断）；10.0.2.2 是明文 http，壳必须换 http。
-          CAP_ANDROID_SCHEME=http VITE_API_BASE=http://10.0.2.2:18099 npm run build
+          # VITE_E2E_MODE=true：启用 E2E 测试专用组件（隐藏按钮等），绕过
+          # Maestro 在 CI WebView 中无法触发 Vue 事件的限制。
+          CAP_ANDROID_SCHEME=http VITE_API_BASE=http://10.0.2.2:18099 VITE_E2E_MODE=true npm run build
           CAP_ANDROID_SCHEME=http npx cap sync android
 
       - name: Build APK
