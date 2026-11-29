@@ -606,23 +606,30 @@ onMounted(async () => {
   // 404/网络错误时静默关闭按钮。mode=oidc 时本地凭据面整体退役。
   // ★ 2026-11-19 增补：生产环境（https）+ Capacitor 时，fetch 失败回退到
   //   假设 SSO 已启用（openpocket.itestu.cn 部署时后端已切 Casdoor-only）。
-  try {
-    const status = await fetchSsoStatusDetailed()
-    ssoEnabled.value = status !== null
-    ssoMode.value = status?.mode ?? ''
-    ssoAppOrigin.value = status?.app_origin ?? ''
-    console.log('[LoginView] SSO status loaded:', status)
-  } catch (e) {
-    console.error('[LoginView] Failed to fetch SSO status:', e)
-    // 生产环境 fallback：https 基址 + Capacitor 原生壳，假设 SSO 启用
-    const apiBase = import.meta.env.VITE_API_BASE || ''
-    if (isNativeRuntime && apiBase.startsWith('https://')) {
-      console.log('[LoginView] Production fallback: assuming SSO mode=oidc')
-      ssoEnabled.value = true
-      ssoMode.value = 'oidc'
-    } else {
-      ssoEnabled.value = false
-      ssoMode.value = ''
+  // ★ 2026-11-29 E2E 模式：跳过 SSO 检测，强制显示密码框（确保 Maestro 能填充）。
+  if (isE2EMode) {
+    console.log('[LoginView] E2E mode: skipping SSO detection, forcing password form')
+    ssoEnabled.value = false
+    ssoMode.value = ''
+  } else {
+    try {
+      const status = await fetchSsoStatusDetailed()
+      ssoEnabled.value = status !== null
+      ssoMode.value = status?.mode ?? ''
+      ssoAppOrigin.value = status?.app_origin ?? ''
+      console.log('[LoginView] SSO status loaded:', status)
+    } catch (e) {
+      console.error('[LoginView] Failed to fetch SSO status:', e)
+      // 生产环境 fallback：https 基址 + Capacitor 原生壳，假设 SSO 启用
+      const apiBase = import.meta.env.VITE_API_BASE || ''
+      if (isNativeRuntime && apiBase.startsWith('https://')) {
+        console.log('[LoginView] Production fallback: assuming SSO mode=oidc')
+        ssoEnabled.value = true
+        ssoMode.value = 'oidc'
+      } else {
+        ssoEnabled.value = false
+        ssoMode.value = ''
+      }
     }
   }
 
