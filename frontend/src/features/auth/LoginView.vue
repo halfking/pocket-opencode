@@ -582,24 +582,29 @@ onMounted(async () => {
   } catch { /* 生物识别不可用时静默降级为密码登录 */ }
 
   // ⚠️ 2026-11-29 E2E 自动登录：Maestro 在 CI WebView 中无法触发任何
-  //    Vue 事件（22+ 次尝试全部失败）。在测试模式下，延迟后自动从 DOM
-  //    读取 Maestro 填入的凭据并触发登录，完全不依赖 Maestro 点击。
-  //    延迟 6 秒：登录页渲染后 Maestro 需要时间填充用户名+密码（2-3 秒），
-  //    6 秒延迟确保 Maestro 填充完成后再读取 DOM 值。
+  //    Vue 事件（22+ 次尝试全部失败）。在测试模式下，轮询检查密码框，
+  //    一旦 Maestro 填充完成（value 不为空）立即触发登录。
+  //    轮询方案比固定延迟更可靠，避免时序问题（填充可能需要 10-30 秒）。
   if (isE2EMode) {
-    console.log('[LoginView] E2E mode detected, will auto-login after 6s')
-    setTimeout(async () => {
-      const usernameInput = document.querySelector<HTMLInputElement>('input[aria-label*="用户名"]')
-      const passwordInput = document.querySelector<HTMLInputElement>('input[aria-label*="密码"][type="password"]')
+    console.log('[LoginView] E2E mode: starting auto-login polling')
+    let attempts = 0
+    const maxAttempts = 30 // 最多轮询 30 秒
+    const pollInterval = setInterval(() => {
+      attempts++
+      const usernameInput = document.querySelector<HTMLInputElement>('#login-username')
+      const passwordInput = document.querySelector<HTMLInputElement>('#login-password')
       const u = usernameInput?.value || 'admin'
       const p = passwordInput?.value || ''
+      console.log(`[LoginView] E2E poll ${attempts}: username="${u}", password=${p ? 'filled' : 'empty'}`)
       if (p) {
-        console.log('[LoginView] E2E auto-login triggered with username:', u)
-        await doLogin(u, p, { fromBiometric: false })
-      } else {
-        console.error('[LoginView] E2E auto-login: password not found in DOM')
+        clearInterval(pollInterval)
+        console.log(`[LoginView] E2E auto-login triggered after ${attempts}s`)
+        doLogin(u, p, { fromBiometric: false })
+      } else if (attempts >= maxAttempts) {
+        clearInterval(pollInterval)
+        console.error('[LoginView] E2E auto-login timeout: password not filled after 30s')
       }
-    }, 6000) // 6 秒延迟确保 Maestro 填充完成
+    }, 1000) // 每秒检查一次
   }
 
   // Phase 1: 探测 SSO 是否启用。走专用 /api/auth/sso/status（零副作用）；
