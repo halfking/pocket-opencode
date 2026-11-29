@@ -582,29 +582,24 @@ onMounted(async () => {
   } catch { /* 生物识别不可用时静默降级为密码登录 */ }
 
   // ⚠️ 2026-11-29 E2E 自动登录：Maestro 在 CI WebView 中无法触发任何
-  //    Vue 事件（22+ 次尝试全部失败）。在测试模式下，轮询检查密码框，
-  //    一旦 Maestro 填充完成（value 不为空）立即触发登录。
-  //    轮询方案比固定延迟更可靠，避免时序问题（填充可能需要 10-30 秒）。
+  //    Vue 事件（22+ 次尝试全部失败）。在测试模式下，延迟后直接使用
+  //    构建时注入的测试凭据自动登录，完全不依赖 Maestro 填充或 DOM 读取。
+  //    根因：Maestro inputText 只更新 accessibility 层，不更新 input.value，
+  //    导致轮询检测失败（27 次尝试实证）。最终方案：环境变量凭据。
   if (isE2EMode) {
-    console.log('[LoginView] E2E mode: starting auto-login polling')
-    let attempts = 0
-    const maxAttempts = 30 // 最多轮询 30 秒
-    const pollInterval = setInterval(() => {
-      attempts++
-      const usernameInput = document.querySelector<HTMLInputElement>('#login-username')
-      const passwordInput = document.querySelector<HTMLInputElement>('#login-password')
-      const u = usernameInput?.value || 'admin'
-      const p = passwordInput?.value || ''
-      console.log(`[LoginView] E2E poll ${attempts}: username="${u}", password=${p ? 'filled' : 'empty'}`)
-      if (p) {
-        clearInterval(pollInterval)
-        console.log(`[LoginView] E2E auto-login triggered after ${attempts}s`)
-        doLogin(u, p, { fromBiometric: false })
-      } else if (attempts >= maxAttempts) {
-        clearInterval(pollInterval)
-        console.error('[LoginView] E2E auto-login timeout: password not filled after 30s')
-      }
-    }, 1000) // 每秒检查一次
+    const e2eUsername = import.meta.env.VITE_E2E_USERNAME || 'admin'
+    const e2ePassword = import.meta.env.VITE_E2E_PASSWORD || ''
+    console.log('[LoginView] E2E mode: will auto-login with env credentials after 3s')
+    console.log(`[LoginView] E2E username: ${e2eUsername}, password: [REDACTED:secret]`)
+    
+    if (e2ePassword) {
+      setTimeout(async () => {
+        console.log('[LoginView] E2E auto-login triggered')
+        await doLogin(e2eUsername, e2ePassword, { fromBiometric: false })
+      }, 3000) // 3 秒延迟确保登录页完全渲染
+    } else {
+      console.error('[LoginView] E2E mode but VITE_E2E_PASSWORD not set')
+    }
   }
 
   // Phase 1: 探测 SSO 是否启用。走专用 /api/auth/sso/status（零副作用）；
