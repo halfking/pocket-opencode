@@ -219,22 +219,6 @@
             >
               {{ loading ? '登录中...' : '登录' }}
             </button>
-
-            <!-- ⚠️ 2026-11-29 E2E 测试专用：Maestro 在 CI WebView 中无法触发
-                 任何 Vue 事件（@click/@submit/@keyup 全部失败，18+ 次实证）。
-                 隐藏按钮供 Maestro tapOn aria-label 触发，直接用测试凭据
-                 调用 doLogin，完全绕过交互限制。生产不可见（opacity:0）。
-                 ⚠️ 不能用 pointer-events:none，会阻止 Maestro 点击。 -->
-            <button
-              v-if="isE2EMode"
-              type="button"
-              class="e2e-auto-login-btn"
-              aria-label="e2e-auto-login"
-              style="position:absolute;top:0;left:0;opacity:0;width:50px;height:50px;z-index:9999;"
-              @click="e2eAutoLogin"
-            >
-              E2E Auto Login
-            </button>
           </form>
 
           <p class="auth-links">
@@ -600,8 +584,10 @@ onMounted(async () => {
   // ⚠️ 2026-11-29 E2E 自动登录：Maestro 在 CI WebView 中无法触发任何
   //    Vue 事件（22+ 次尝试全部失败）。在测试模式下，延迟后自动从 DOM
   //    读取 Maestro 填入的凭据并触发登录，完全不依赖 Maestro 点击。
+  //    延迟 6 秒：登录页渲染后 Maestro 需要时间填充用户名+密码（2-3 秒），
+  //    6 秒延迟确保 Maestro 填充完成后再读取 DOM 值。
   if (isE2EMode) {
-    console.log('[LoginView] E2E mode detected, will auto-login after 3s')
+    console.log('[LoginView] E2E mode detected, will auto-login after 6s')
     setTimeout(async () => {
       const usernameInput = document.querySelector<HTMLInputElement>('input[aria-label*="用户名"]')
       const passwordInput = document.querySelector<HTMLInputElement>('input[aria-label*="密码"][type="password"]')
@@ -613,7 +599,7 @@ onMounted(async () => {
       } else {
         console.error('[LoginView] E2E auto-login: password not found in DOM')
       }
-    }, 3000) // 3 秒延迟确保 Maestro 已填充完密码
+    }, 6000) // 6 秒延迟确保 Maestro 填充完成
   }
 
   // Phase 1: 探测 SSO 是否启用。走专用 /api/auth/sso/status（零副作用）；
@@ -871,23 +857,6 @@ async function handleLogin() {
   }
   if (!u || !p) {
     error.value = '请输入用户名和密码'
-    return
-  }
-  await doLogin(u, p, { fromBiometric: false })
-}
-
-/** ⚠️ E2E 测试专用：Maestro 无法触发 Vue 事件时的绕过方案。
- * Maestro tapOn "e2e-auto-login" aria-label 触发，直接从 DOM 读取
- * 已填入的测试凭据并调用 doLogin。仅在 DEV/E2E 模式启用。 */
-async function e2eAutoLogin() {
-  console.log('[LoginView] E2E auto login triggered')
-  const usernameInput = document.querySelector<HTMLInputElement>('input[aria-label*="用户名"]')
-  const passwordInput = document.querySelector<HTMLInputElement>('input[aria-label*="密码"][type="password"]')
-  const u = usernameInput?.value || 'admin'
-  const p = passwordInput?.value || ''
-  if (!p) {
-    console.error('[LoginView] E2E auto login: password not found in DOM')
-    error.value = 'E2E 测试：密码未填充'
     return
   }
   await doLogin(u, p, { fromBiometric: false })
