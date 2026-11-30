@@ -61,7 +61,7 @@ Maestro validates UI elements
 
 ### Prerequisites
 
-- macOS runner (Linux x86_64 emulator requires nested virtualization)
+- Linux runner（`runs-on: ubuntu-latest`；Linux x86_64 模拟器需要嵌套虚拟化）
 - GitHub repository with Actions enabled
 - Backend `POCKET_AUTH_PASS` configured for dev bypass
 
@@ -93,39 +93,58 @@ Maestro validates UI elements
 
 ### Workflow Environment Variables
 
+后端变量走 job 级 `env:`（`.github/workflows/maestro-tests.yml` 第 56 行起）：
+
 ```yaml
 env:
   # Backend dev bypass
+  POCKET_DEV_PASS: ${{ secrets.POCKET_DEV_PASS != '' && secrets.POCKET_DEV_PASS || 'ci-dev-pass-2026' }}
+  POCKET_AUTH_PASS: ${{ secrets.POCKET_DEV_PASS != '' && secrets.POCKET_DEV_PASS || 'ci-dev-pass-2026' }}
   POCKET_DEV_AUTH: 'true'
   POCKET_AUTH_LEGACY_ONLY: 'true'
-  POCKET_AUTH_PASS: ${{ secrets.POCKET_DEV_PASS || 'ci-dev-pass-2026' }}
-  
-  # Frontend build (injected into code)
-  VITE_API_BASE: http://10.0.2.2:18099
-  VITE_E2E_MODE: true
-  VITE_E2E_USERNAME: admin
-  VITE_E2E_PASSWORD: ${{ secrets.POCKET_DEV_PASS || 'ci-dev-pass-2026' }}
+  POCKET_HTTP_PORT: '18099'
+```
+
+前端 `VITE_*` 变量**不是** job 级 env，而是 `Build Frontend` 步骤里内联传给
+`npm run build`（第 125–130 行）：
+
+```yaml
+CAP_ANDROID_SCHEME=http \
+  VITE_API_BASE=http://10.0.2.2:18099 \
+  VITE_E2E_MODE=true \
+  VITE_E2E_USERNAME=admin \
+  VITE_E2E_PASSWORD="${{ secrets.POCKET_DEV_PASS != '' && secrets.POCKET_DEV_PASS || 'ci-dev-pass-2026' }}" \
+  npm run build
 ```
 
 **Critical**: `VITE_E2E_USERNAME` and `VITE_E2E_PASSWORD` must match `POCKET_AUTH_PASS`.
 
 ### Frontend E2E Mode Logic
 
+`LoginView.vue` 的 `onMounted()` 里是两个独立的 `if (isE2EMode)` 段（自动登录在前，
+SSO 跳过在后），且自动登录段有 `e2ePassword` 非空守卫：
+
 ```javascript
 // LoginView.vue onMounted()
 if (isE2EMode) {
-  // 1. Skip SSO detection (force password form visibility)
+  // 1. 环境变量凭据自动登录（3s 后）
+  const e2eUsername = import.meta.env.VITE_E2E_USERNAME || 'admin'
+  const e2ePassword = import.meta.env.VITE_E2E_PASSWORD || ''
+  if (e2ePassword) {
+    setTimeout(async () => {
+      await doLogin(e2eUsername, e2ePassword, { fromBiometric: false })
+    }, 3000)
+  }
+}
+
+if (isE2EMode) {
+  // 2. 跳过 SSO 检测（强制显示密码表单）
   ssoEnabled.value = false
   ssoMode.value = ''
-  
-  // 2. Auto-login after 3s with env credentials
-  const username = import.meta.env.VITE_E2E_USERNAME || 'admin'
-  const password = import.meta.env.VITE_E2E_PASSWORD || ''
-  setTimeout(async () => {
-    await doLogin(username, password, { fromBiometric: false })
-  }, 3000)
 }
 ```
+
+其中 `isE2EMode = import.meta.env.DEV || import.meta.env.VITE_E2E_MODE`。
 
 **Why 3 seconds?**: Ensures login page fully rendered. No need to wait for Maestro input (not used).
 
@@ -160,10 +179,8 @@ if s.cfg.DevAuth {
 
 **Verify**:
 ```bash
-# Check frontend build includes E2E mode
-grep -r "VITE_E2E_MODE" frontend/.env* || echo "Missing"
-
 # Check workflow sets VITE_E2E_MODE=true
+# （VITE_* 是构建期内联传入的，frontend/.env* 里不写这两项）
 grep "VITE_E2E_MODE=true" .github/workflows/maestro-tests.yml
 ```
 
@@ -207,11 +224,14 @@ npm install  # Installs @capacitor/* type dependencies
 
 **Root Cause**: Nested virtualization not supported on macOS arm64 runners.
 
-**Solution**: Use `macos-15` (Intel) or `macos-15-large` runners, avoid `macos-latest-arm64`.
+**Solution**: 现役 workflow 四个 job 全部走 `runs-on: ubuntu-latest`（Linux x86_64
+模拟器 + 嵌套 KVM），不用 macOS runner；模拟器步骤显式设
+`disable-linux-hw-accel: false` 开启 KVM（`.github/workflows/maestro-tests.yml`
+第 141–149 行）。
 
 **Workflow**:
 ```yaml
-runs-on: macos-15  # Intel, supports HVF
+runs-on: ubuntu-latest
 ```
 
 #### 5. Maestro "Invalid Command: wait"
@@ -231,7 +251,7 @@ After deployment, verify each component:
 ### ✅ Backend Health
 ```bash
 # In workflow logs, search for:
-"Listening on :18099"           # Server started
+"pocketd listening on"          # Server started (backend/cmd/pocketd/main.go)
 "Dev mode: JWT signer"          # Dev bypass enabled
 "POST /api/auth/login"          # Login request received
 "200"                           # Successful response
@@ -331,7 +351,7 @@ if (isE2EMode) {
 | Emulator Boot | 2-3 min | First boot slower |
 | App Install | 10-15s | APK size ~363MB |
 | Maestro Test | 1-2 min | Auto-login + smoke |
-| **Total** | **8-12 min** | On macos-15 runner |
+| **Total** | **8-12 min** | On ubuntu-latest runner |
 
 ### Resource Usage
 
@@ -356,7 +376,7 @@ if (isE2EMode) {
 
 ### Adding New Test Flows
 
-1. Create `1` in `.maestro/`
+1. Create the flow YAML in `.maestro/`
 2. Add to `run-maestro-suite.sh` ci suite
 3. Test locally first:
    ```bash
@@ -365,7 +385,8 @@ if (isE2EMode) {
 
 ### Upgrading Maestro Version
 
-1. Update `MAESTRO_VERSION` in workflow
+1. Update the Maestro install step in workflow（`Setup Maestro` 走
+   `curl -Ls "https://get.maestro.mobile.dev" | bash`，未钉版本号）
 2. Review [Maestro changelog](https://maestro.mobile.dev/changelog)
 3. Test syntax changes in local flows
 
@@ -386,7 +407,8 @@ if (isE2EMode) {
 2. **Maestro inputText doesn't update DOM** → Use env variables
 3. **SSO detection can hide password form** → Skip in E2E mode
 4. **Fixed delays are fragile** → Use env-based approach (no waiting needed)
-5. **macos-latest-arm64 breaks emulator** → Pin to macos-15 (Intel)
+5. **macos-latest-arm64 breaks emulator** → 改走 `ubuntu-latest` + x86_64 API 34
+   模拟器（`disable-linux-hw-accel: false` 显式开 KVM）
 
 ---
 
