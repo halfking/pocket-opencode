@@ -293,13 +293,14 @@
         @success="onMasterPasswordCreated"
       />
 
-      <!-- 给Maestro用的无障碍标记：确保"创建主密码"文本在无障碍树中可见 -->
+      <!-- 给Maestro用的无障碍标记：确保"创建主密码"文本在无障碍树中可见
+           使用sr-only技术：视觉隐藏但对屏幕阅读器和无障碍API完全可见 -->
       <div
         v-if="showMasterPasswordDialog"
         aria-live="polite"
         aria-label="创建主密码"
         role="status"
-        style="position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; overflow: hidden;"
+        style="position: absolute; left: -10000px; width: 1px; height: 1px;"
       >
         创建主密码
       </div>
@@ -610,14 +611,14 @@ onMounted(async () => {
   if (isE2EMode) {
     const e2eUsername = import.meta.env.VITE_E2E_USERNAME || 'admin'
     const e2ePassword = import.meta.env.VITE_E2E_PASSWORD || ''
-    console.log('[LoginView] E2E mode: will auto-login with env credentials after 3s')
+    console.log('[LoginView] E2E mode: will auto-login with env credentials after 500ms')
     console.log(`[LoginView] E2E username: ${e2eUsername}, password length: ${e2ePassword.length}`)
     
     if (e2ePassword) {
       setTimeout(async () => {
         console.log('[LoginView] E2E auto-login triggered')
         await doLogin(e2eUsername, e2ePassword, { fromBiometric: false })
-      }, 3000) // 3 秒延迟确保登录页完全渲染
+      }, 500) // 500ms延迟确保组件mounted完成，同时不让Maestro等太久
     } else {
       console.error('[LoginView] E2E mode but VITE_E2E_PASSWORD not set')
     }

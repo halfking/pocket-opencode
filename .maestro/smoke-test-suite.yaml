@@ -23,16 +23,12 @@ appId: com.kaixuan.opencode.pocket
     visible: ".*AI Work Mess.*|.*AI 工具.*"
     timeout: 90000
 
-# 执行登录
-- runFlow: _login.yaml
-
-# ⚠️ E2E模式：等待自动登录完成（3秒延迟+登录时间）
-# E2E自动登录在LoginView中有3秒延迟，然后触发登录，
-# 登录成功后会显示"创建主密码"对话框或跳转到AI页面。
-# 必须等待这个流程完成，否则后续断言会在登录前执行而失败。
+# ⚠️ CI E2E模式：直接等待自动登录完成（不调用_login.yaml）
+# _login.yaml设计用于手动交互，不适合E2E自动登录的timing。
+# E2E模式下LoginView会在500ms后自动触发登录，然后显示"创建主密码"对话框。
 - extendedWaitUntil:
     visible: ".*创建主密码.*|.*AI 工具.*|.*打开菜单.*"
-    timeout: 15000
+    timeout: 20000
 
 # 如果显示了创建主密码对话框，处理它
 - runFlow:
