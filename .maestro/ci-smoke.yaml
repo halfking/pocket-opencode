@@ -47,42 +47,33 @@ appId: com.kaixuan.opencode.pocket
 # onMounted后500ms自动触发登录，不再依赖Maestro填充表单。
 # 策略：
 #   1. 等待LoginView完全loaded（"密码登录"按钮可见）
-#   2. 固定等待10秒充分覆盖：500ms延迟 + HTTP登录 + WebSocket + 对话框渲染 + 无障碍树更新
-#   3. 检测"确认"按钮（主密码对话框的可交互元素）
-#      而非"创建主密码"标题（Android无障碍树暴露不稳定）
+#   2. 固定等待15秒充分覆盖E2E自动登录完整流程
+#   3. 直接执行创建主密码操作（盲操作）
+#      Android WebView的无障碍树映射极不稳定，无法可靠检测对话框元素
+#      使用index定位输入框（_set-master-password.yaml验证的可行方案）
 - extendedWaitUntil:
     visible: ".*密码登录.*"
     timeout: 10000
 - extendedWaitUntil:
     visible: ".*"
-    timeout: 10000
-- extendedWaitUntil:
-    visible: ".*确认.*|.*打开菜单.*|.*Open menu.*"
-    timeout: 30000
+    timeout: 15000
 
-# ── D-2 态：这次登录触发的「创建主密码」 ──
-# 检测到"确认"按钮说明创建主密码对话框已显示
-- runFlow:
-    when:
-      visible: ".*确认.*"
-    commands:
-      # 弹窗 input 定位走 aria-label（MasterPasswordDialog.vue 已带
-      # 「主密码/确认主密码」；tapOn index 在 WebView 是全屏容器，不可用）
-      - tapOn: ".*主密码.*"
-      - inputText: ${POCKET_MASTER}
-      - tapOn: ".*确认主密码.*"
-      - inputText: ${POCKET_MASTER}
-      - pressKey: Enter
-      - tapOn:
-          text: "确认"
-          optional: true
-      # initLobster 开 SQLCipher + 向量索引可达数十秒（_set-master-password.yaml 实测）
-      - extendedWaitUntil:
-          notVisible: ".*初始化中.*"
-          timeout: 120000
-      - extendedWaitUntil:
-          notVisible: ".*创建主密码.*"
-          timeout: 60000
+# ── 创建主密码（盲操作，clearState后必触发）──
+# 使用index定位，因为Android WebView不可靠暴露文本/id到无障碍树
+- tapOn:
+    index: 0
+- inputText: ${POCKET_MASTER}
+- tapOn:
+    index: 1
+- inputText: ${POCKET_MASTER}
+- pressKey: Enter
+# initLobster 开 SQLCipher + 向量索引可达数十秒
+- extendedWaitUntil:
+    notVisible: ".*初始化中.*"
+    timeout: 120000
+- extendedWaitUntil:
+    visible: ".*打开菜单.*|.*Open menu.*"
+    timeout: 30000
 
 # ── 邮箱验证弹窗（dev 旁路用户无 email，required=false 可跳过）──
 # ⚠️ 只在已有主密码的登录路径出现；刚创建主密码的路径直接 router.replace('/ai')。
