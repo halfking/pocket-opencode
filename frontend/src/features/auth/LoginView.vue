@@ -956,8 +956,9 @@ async function doLogin(u: string, p: string, opts: { fromBiometric: boolean }) {
 
     // 本地数据初始化由独立的主密码对话框负责，不把登录密码隐式当作数据库密钥。
     console.log('[doLogin] Checking master password, hasMasterPassword:', cryptoConfig.cfg.hasMasterPassword)
+    console.log('[doLogin] cryptoConfig.configRecovered:', cryptoConfig.configRecovered)
     if (!cryptoConfig.cfg.hasMasterPassword) {
-      console.log('[doLogin] No master password, showing dialog')
+      console.log('[doLogin] No master password, showing dialog with mode:', cryptoConfig.configRecovered ? 'unlock' : 'create')
       showMasterPasswordDialog.value = true
       return
     }

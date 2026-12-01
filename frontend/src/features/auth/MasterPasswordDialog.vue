@@ -77,7 +77,11 @@ function switchMode() {
 }
 
 watch(() => props.open, open => {
-  if (open) return
+  console.log('[MasterPasswordDialog] open changed:', open, 'mode:', props.mode, 'title:', title.value)
+  if (open) {
+    console.log('[MasterPasswordDialog] Dialog opened with title:', title.value)
+    return
+  }
   restoreMode.value = false
   password.value = ''
   confirm.value = ''
