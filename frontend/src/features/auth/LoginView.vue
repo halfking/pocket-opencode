@@ -906,13 +906,16 @@ async function biometricLogin() {
  * 自动解绑并提示改用密码。
  */
 async function doLogin(u: string, p: string, opts: { fromBiometric: boolean }) {
+  console.log('[doLogin] START - username:', u, 'fromBiometric:', opts.fromBiometric)
   pendingSSO = undefined
   loading.value = true
   error.value = ''
+  console.log('[doLogin] Sending POST /api/auth/login...')
 
   try {
     // Phase C: 服务端无状态认证（只为签发调用 /embed /llm 的 JWT）
     // S0-A 扩展：后端返回 { token, user, user_id, workspace_id }。
+    console.log('[doLogin] Before http call')
     const res = await http<{
       token: string
       user: string
@@ -923,6 +926,7 @@ async function doLogin(u: string, p: string, opts: { fromBiometric: boolean }) {
       method: 'POST',
       body: JSON.stringify({ username: u, password: p }),
     })
+    console.log('[doLogin] HTTP response received, user:', res.user)
     const method = res.auth_method || 'redclaw'
     if (res.user_id && res.workspace_id) {
       await auth.setAuthWithWorkspace(res.token, res.user, res.user_id, res.workspace_id, method)
@@ -953,7 +957,10 @@ async function doLogin(u: string, p: string, opts: { fromBiometric: boolean }) {
     }
     router.push('/ai')
   } catch (e: any) {
+    console.error('[doLogin] CATCH - Error type:', e?.constructor?.name, 'Error:', e)
+    console.error('[doLogin] CATCH - Error status:', e?.status, 'message:', e?.message)
     if (e instanceof ApiError) {
+      console.log('[doLogin] ApiError detected, status:', e.status)
       if (e.status === 401) {
         if (opts.fromBiometric) {
           // 绑定的凭据已被服务端拒绝（密码修改过）→ 解绑并引导密码登录
