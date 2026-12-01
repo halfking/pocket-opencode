@@ -586,11 +586,21 @@ onMounted(async () => {
   //    构建时注入的测试凭据自动登录，完全不依赖 Maestro 填充或 DOM 读取。
   //    根因：Maestro inputText 只更新 accessibility 层，不更新 input.value，
   //    导致轮询检测失败（27 次尝试实证）。最终方案：环境变量凭据。
+  
+  // 2026-12-02 调试日志：诊断CI中E2E配置是否正确注入
+  console.log('[LoginView] ===== E2E Configuration Debug =====')
+  console.log('[LoginView] import.meta.env.DEV:', import.meta.env.DEV)
+  console.log('[LoginView] import.meta.env.VITE_E2E_MODE:', import.meta.env.VITE_E2E_MODE)
+  console.log('[LoginView] import.meta.env.VITE_E2E_USERNAME:', import.meta.env.VITE_E2E_USERNAME)
+  console.log('[LoginView] import.meta.env.VITE_E2E_PASSWORD:', import.meta.env.VITE_E2E_PASSWORD ? '[SET]' : '[NOT SET]')
+  console.log('[LoginView] isE2EMode computed:', isE2EMode)
+  console.log('[LoginView] ==========================================')
+  
   if (isE2EMode) {
     const e2eUsername = import.meta.env.VITE_E2E_USERNAME || 'admin'
     const e2ePassword = import.meta.env.VITE_E2E_PASSWORD || ''
     console.log('[LoginView] E2E mode: will auto-login with env credentials after 3s')
-    console.log(`[LoginView] E2E username: ${e2eUsername}, password: [REDACTED:secret]`)
+    console.log(`[LoginView] E2E username: ${e2eUsername}, password length: ${e2ePassword.length}`)
     
     if (e2ePassword) {
       setTimeout(async () => {
@@ -600,6 +610,8 @@ onMounted(async () => {
     } else {
       console.error('[LoginView] E2E mode but VITE_E2E_PASSWORD not set')
     }
+  } else {
+    console.log('[LoginView] E2E mode is OFF (isE2EMode=false)')
   }
 
   // Phase 1: 探测 SSO 是否启用。走专用 /api/auth/sso/status（零副作用）；
