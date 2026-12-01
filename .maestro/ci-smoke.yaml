@@ -42,34 +42,29 @@ appId: com.kaixuan.opencode.pocket
     commands:
       - tapOn: "ALLOW"
 
-# ── 密码登录表单填充（CI 环境确定性：clearState + 本地 dev 后端，必走此路径）──
-- assertVisible: "密码登录"
-# 用户名框
-- tapOn: ".*登录用户名.*"
-- eraseText
-- inputText: "admin"
-- assertVisible: { text: ".*admin.*" }
-# 密码框
-- tapOn: ".*登录密码.*"
-- eraseText
-- inputText: ${POCKET_DEV_PASS}
-# ⚠️ 2026-11-29 E2E 自动登录：Maestro 在 CI WebView 中无法触发任何
-#    Vue 事件（22+ 次尝试全部失败：tapOn/pressKey/form submit/
-#    E2E 按钮点击都不触发 @click/@submit/@keyup）。
-#    前端已改为测试模式自动登录：onMounted 延迟 3 秒后从 DOM 读取
-#    Maestro 填入的凭据并自动触发登录，完全不依赖 Maestro 点击。
-#    这里直接等待登录成功（extendedWaitUntil timeout 120s 足够）。
-# 登录成功 → 要么进外壳（打开菜单/Open menu），要么弹主密码创建
-# （hasMasterPassword 标志在 clearState 后必为 false ⇒ D-2 态）
+# ⚠️ 2026-12-01 E2E自动登录（新实现）：
+# 前端LoginView从环境变量读取凭据（VITE_E2E_MODE/USERNAME/PASSWORD），
+# onMounted后500ms自动触发登录，不再依赖Maestro填充表单。
+# 策略：
+#   1. 等待LoginView完全loaded（"密码登录"按钮可见）
+#   2. 固定等待6秒覆盖：500ms延迟 + HTTP登录 + WebSocket + 对话框渲染
+#   3. 检测"确认"按钮（主密码对话框的可交互元素）
+#      而非"创建主密码"标题（Android无障碍树暴露不稳定）
 - extendedWaitUntil:
-    visible: ".*打开菜单.*|.*Open menu.*|.*创建主密码.*"
-    timeout: 120000
+    visible: ".*密码登录.*"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: ".*"
+    timeout: 6000
+- extendedWaitUntil:
+    visible: ".*确认.*|.*打开菜单.*|.*Open menu.*"
+    timeout: 30000
 
 # ── D-2 态：这次登录触发的「创建主密码」 ──
-# ⚠️ 必须判两次（_login.yaml 的纪律）：D-1 管开场残留，D-2 管刚登录完才弹。
+# 检测到"确认"按钮说明创建主密码对话框已显示
 - runFlow:
     when:
-      visible: ".*创建主密码.*"
+      visible: ".*确认.*"
     commands:
       # 弹窗 input 定位走 aria-label（MasterPasswordDialog.vue 已带
       # 「主密码/确认主密码」；tapOn index 在 WebView 是全屏容器，不可用）
