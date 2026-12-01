@@ -122,11 +122,12 @@ jobs:
           # Maestro 在 CI WebView 中无法触发 Vue 事件的限制。
           # VITE_E2E_USERNAME/PASSWORD：E2E 自动登录凭据（Maestro inputText
           # 不更新 input.value，轮询检测失败；直接用环境变量凭据最可靠）。
+          # ⚠️ 必须与 POCKET_AUTH_PASS 同值（backend dev bypass credential）
           CAP_ANDROID_SCHEME=http \
             VITE_API_BASE=http://10.0.2.2:18099 \
             VITE_E2E_MODE=true \
             VITE_E2E_USERNAME=admin \
-            VITE_E2E_PASSWORD="${{ secrets.POCKET_DEV_PASS != '' && secrets.POCKET_DEV_PASS || 'ci-dev-pass-2026' }}" \
+            VITE_E2E_PASSWORD="${POCKET_DEV_PASS}" \
             npm run build
           CAP_ANDROID_SCHEME=http npx cap sync android
 
@@ -256,7 +257,13 @@ jobs:
         run: |
           cd frontend
           npm ci
-          CAP_ANDROID_SCHEME=http VITE_API_BASE=http://10.0.2.2:18099 npm run build
+          # ⚠️ regression 套件暂跑 ci 套件，也需要 E2E 自动登录凭据
+          CAP_ANDROID_SCHEME=http \
+            VITE_API_BASE=http://10.0.2.2:18099 \
+            VITE_E2E_MODE=true \
+            VITE_E2E_USERNAME=admin \
+            VITE_E2E_PASSWORD="${POCKET_DEV_PASS}" \
+            npm run build
           CAP_ANDROID_SCHEME=http npx cap sync android
 
       - name: Build APK
@@ -386,7 +393,13 @@ jobs:
         run: |
           cd frontend
           npm ci
-          CAP_ANDROID_SCHEME=http VITE_API_BASE=http://10.0.2.2:18099 npm run build
+          # ⚠️ master 套件暂跑 ci 套件，也需要 E2E 自动登录凭据
+          CAP_ANDROID_SCHEME=http \
+            VITE_API_BASE=http://10.0.2.2:18099 \
+            VITE_E2E_MODE=true \
+            VITE_E2E_USERNAME=admin \
+            VITE_E2E_PASSWORD="${POCKET_DEV_PASS}" \
+            npm run build
           CAP_ANDROID_SCHEME=http npx cap sync android
 
       - name: Build APK
