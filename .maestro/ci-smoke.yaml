@@ -47,7 +47,7 @@ appId: com.kaixuan.opencode.pocket
 # onMounted后500ms自动触发登录，不再依赖Maestro填充表单。
 # 策略：
 #   1. 等待LoginView完全loaded（"密码登录"按钮可见）
-#   2. 固定等待6秒覆盖：500ms延迟 + HTTP登录 + WebSocket + 对话框渲染
+#   2. 固定等待10秒充分覆盖：500ms延迟 + HTTP登录 + WebSocket + 对话框渲染 + 无障碍树更新
 #   3. 检测"确认"按钮（主密码对话框的可交互元素）
 #      而非"创建主密码"标题（Android无障碍树暴露不稳定）
 - extendedWaitUntil:
@@ -55,7 +55,7 @@ appId: com.kaixuan.opencode.pocket
     timeout: 10000
 - extendedWaitUntil:
     visible: ".*"
-    timeout: 6000
+    timeout: 10000
 - extendedWaitUntil:
     visible: ".*确认.*|.*打开菜单.*|.*Open menu.*"
     timeout: 30000
