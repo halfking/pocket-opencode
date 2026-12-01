@@ -928,15 +928,19 @@ async function doLogin(u: string, p: string, opts: { fromBiometric: boolean }) {
     })
     console.log('[doLogin] HTTP response received, user:', res.user)
     const method = res.auth_method || 'redclaw'
+    console.log('[doLogin] Setting auth, user_id:', res.user_id, 'workspace_id:', res.workspace_id)
     if (res.user_id && res.workspace_id) {
       await auth.setAuthWithWorkspace(res.token, res.user, res.user_id, res.workspace_id, method)
     } else {
       await auth.setAuth(res.token, res.user, method)
     }
+    console.log('[doLogin] Auth set complete')
     // 🦞 认证成功后才建立 WS（此前模块加载不会自动连）
     completedSession = captureAuthSession(auth)
+    console.log('[doLogin] Captured auth session, connecting WebSocket...')
     connectWs()
     assertAuthSession(auth, completedSession)
+    console.log('[doLogin] WebSocket connected and session asserted')
 
     const loginSession = completedSession
     // 密码登录成功后绑定指纹：后台尽力而为，不阻塞进入应用
@@ -951,10 +955,13 @@ async function doLogin(u: string, p: string, opts: { fromBiometric: boolean }) {
     }
 
     // 本地数据初始化由独立的主密码对话框负责，不把登录密码隐式当作数据库密钥。
+    console.log('[doLogin] Checking master password, hasMasterPassword:', cryptoConfig.cfg.hasMasterPassword)
     if (!cryptoConfig.cfg.hasMasterPassword) {
+      console.log('[doLogin] No master password, showing dialog')
       showMasterPasswordDialog.value = true
       return
     }
+    console.log('[doLogin] Has master password, navigating to /ai')
     router.push('/ai')
   } catch (e: any) {
     console.error('[doLogin] CATCH - Error type:', e?.constructor?.name, 'Error:', e)
