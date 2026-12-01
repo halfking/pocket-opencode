@@ -48,9 +48,7 @@ appId: com.kaixuan.opencode.pocket
 # 策略：
 #   1. 等待LoginView完全loaded（"密码登录"按钮可见）
 #   2. 固定等待15秒充分覆盖E2E自动登录完整流程
-#   3. 直接执行创建主密码操作（盲操作）
-#      Android WebView的无障碍树映射极不稳定，无法可靠检测对话框元素
-#      使用index定位输入框（_set-master-password.yaml验证的可行方案）
+#   3. 使用坐标点击填充主密码（Android WebView无障碍树完全不可靠）
 - extendedWaitUntil:
     visible: ".*密码登录.*"
     timeout: 10000
@@ -58,13 +56,16 @@ appId: com.kaixuan.opencode.pocket
     visible: ".*"
     timeout: 15000
 
-# ── 创建主密码（盲操作，clearState后必触发）──
-# 使用index定位，因为Android WebView不可靠暴露文本/id到无障碍树
+# ── 创建主密码（坐标盲操作，clearState后必触发）──
+# Android WebView无障碍树完全不可靠，使用坐标点击
+# 坐标来自_set-master-password.yaml实测值（1080x2400分辨率）
+# 主密码输入框中心：50%,45%
 - tapOn:
-    index: 0
+    point: "50%,45%"
 - inputText: ${POCKET_MASTER}
+# 确认密码输入框中心：50%,51%
 - tapOn:
-    index: 1
+    point: "50%,51%"
 - inputText: ${POCKET_MASTER}
 - pressKey: Enter
 # initLobster 开 SQLCipher + 向量索引可达数十秒
