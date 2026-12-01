@@ -26,6 +26,21 @@ appId: com.kaixuan.opencode.pocket
 # 执行登录
 - runFlow: _login.yaml
 
+# ⚠️ E2E模式：等待自动登录完成（3秒延迟+登录时间）
+# E2E自动登录在LoginView中有3秒延迟，然后触发登录，
+# 登录成功后会显示"创建主密码"对话框或跳转到AI页面。
+# 必须等待这个流程完成，否则后续断言会在登录前执行而失败。
+- extendedWaitUntil:
+    visible: ".*创建主密码.*|.*AI 工具.*|.*打开菜单.*"
+    timeout: 15000
+
+# 如果显示了创建主密码对话框，处理它
+- runFlow:
+    when:
+      visible: ".*创建主密码.*"
+    commands:
+      - runFlow: _set-master-password.yaml
+
 - takeScreenshot: "smoke-01-logged-in"
 
 # ═══════════════════════════════════════════════════════════════════
