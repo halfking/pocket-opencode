@@ -1,12 +1,12 @@
 <template>
-  <div v-if="open" class="dialog-mask" @click.self="close">
+  <div v-if="open" class="dialog-mask" @click.self="close" role="presentation" aria-hidden="false">
     <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="master-password-title" :aria-label="title" :aria-busy="submitting">
       <!-- ⚠§859/D26：mode='unlock' 是**本机加密配置读取失败**后的专用形态。
            它必须存在，否则用户明明早就设过主密码，却会看到一个标题写着
            「创建主密码」、提示写着「丢失后无法恢复」的对话框；
            而 initLobster 第一步就是 verifyMasterPassword
            ⇒ 输错就只得到「主密码不正确」⇒ 被卡在「创建→不正确→再创建」的循环里。 -->
-      <h2 id="master-password-title">{{ title }}</h2>
+      <h2 id="master-password-title" role="heading" aria-level="1">{{ title }}</h2>
       <p class="hint">{{ hintText }}</p>
       <p v-if="mode === 'unlock'" class="recovered" role="status">{{ recoveredNote }}</p>
       <!-- ⚠ id 是给 Maestro 用的：无障碍树里这三个 input 的 hint 不同但
