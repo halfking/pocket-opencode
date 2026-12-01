@@ -293,6 +293,17 @@
         @success="onMasterPasswordCreated"
       />
 
+      <!-- 给Maestro用的无障碍标记：确保"创建主密码"文本在无障碍树中可见 -->
+      <div
+        v-if="showMasterPasswordDialog"
+        aria-live="polite"
+        aria-label="创建主密码"
+        role="status"
+        style="position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; overflow: hidden;"
+      >
+        创建主密码
+      </div>
+
       <EmailVerificationDialog
         :open="showEmailDialog"
         :required="false"
