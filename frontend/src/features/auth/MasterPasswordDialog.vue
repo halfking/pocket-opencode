@@ -1,6 +1,6 @@
 <template>
   <div v-if="open" class="dialog-mask" @click.self="close">
-    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="master-password-title" :aria-busy="submitting">
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="master-password-title" :aria-label="title" :aria-busy="submitting">
       <!-- ⚠§859/D26：mode='unlock' 是**本机加密配置读取失败**后的专用形态。
            它必须存在，否则用户明明早就设过主密码，却会看到一个标题写着
            「创建主密码」、提示写着「丢失后无法恢复」的对话框；
