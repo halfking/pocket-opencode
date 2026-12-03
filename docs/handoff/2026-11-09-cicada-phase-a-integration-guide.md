@@ -324,8 +324,8 @@ Phase A 完成后，准备 Phase B（系统音频捕获）:
 ## 参考资料
 
 - [Cicada 项目](https://github.com/wquguru/cicada)
-- [设计文档](../docs/design/2026-11-09-cicada-inspired-meeting-enhancement.md)
-- [实施总结](../docs/design/2026-11-09-cicada-integration-summary.md)
+- [设计文档](../design/2026-11-09-cicada-inspired-meeting-enhancement.md)
+- [实施总结](../design/2026-11-09-cicada-integration-summary.md)
 - [Android MediaProjection](https://developer.android.com/guide/topics/media/av-capture)
 - [iOS ReplayKit](https://developer.apple.com/documentation/replaykit)
 

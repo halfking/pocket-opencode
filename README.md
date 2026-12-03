@@ -75,7 +75,8 @@ AI Work Mess 是一款强大的移动端AI编程助手应用，让开发者能�
 - **Go**: 1.27+
 - **Node.js**: 22+
 - **JDK**: 21 (Oracle标准版)
-- **Android SDK**: API 30+
+- **Android SDK**: API 36+（compileSdk 36 / targetSdk 35 / minSdk 24）★ 2026-12-04 订正：原写「API 30+」；
+  实测 `frontend/android/variables.gradle` = `minSdkVersion 24` / `compileSdkVersion 36` / `targetSdkVersion 35`
 
 ### 部署模式
 
@@ -223,7 +224,13 @@ adb shell am start -n com.kaixuan.opencode.pocket/.MainActivity
 - [**邮箱数据本地化与发票自动整理方案**](docs/2026-09-06-email-local-invoice.md) - 邮件发票提取与入账闭环（2026-09-06）
 - [**会议工作台（As-built）**](docs/2026-09-08-meetings-studio.md) - 听见式列表 / 详情 / 总结 / ACC 下达（2026-09-08）
 
-### 测试报告（已归档至 docs/archive/2026-07/）
+### 测试报告
+
+**真机冒烟与订阅测试（2026-11-27，9 份）** — 归档于仓库根 `test-reports/`
+（提交 `2130c40d` `test: 归档 11-27 真机冒烟与订阅测试报告（9 份）`）
+★ 2026-12-04 补登记：这 9 份报告此前**没有任何文档索引**（`git grep -l "20261127" -- '*.md'` = 0 命中）。
+
+**早期测试报告（已归档至 docs/archive/2026-07/）**
 
 - [完整测试报告](docs/archive/2026-07/COMPLETE_TEST_REPORT_2026-07-07.md) - 初始测试结果
 - [修复验证报告](docs/archive/2026-07/FINAL_VERIFICATION_REPORT_2026-07-07.md) - 问题修复验证
@@ -238,7 +245,10 @@ adb shell am start -n com.kaixuan.opencode.pocket/.MainActivity
 
 - **文件**：`backend/scripts/test-redclaw-integration.sh`
 - **用途**：测试未来的 RedClaw 集成功能
-- **依赖**：脚本内硬编码的本机绝对路径 `.../FreshLab/RedClaw2/enterprise/gateway-go` —— RedClaw 仓内已无 `enterprise/gateway-go`（网关现为 `enterprise/gateway/`），跑之前需先改脚本里的路径
+- **依赖**：脚本内硬编码的本机绝对路径 `.../FreshLab/RedClaw2/enterprise/gateway-go`
+  ★ 2026-12-04 订正：原文称「RedClaw 仓内已无 `enterprise/gateway-go`（网关现为 `enterprise/gateway/`），跑之前需先改脚本里的路径」——
+  实测 `.../FreshLab/RedClaw2/enterprise/gateway-go/` **仍存在**且是完整 Go 模块（`cmd/gateway/`、`internal/`、
+  `pkg/`、`go.mod`）⇒ 脚本路径**无需修改**，可直接跑。
 - **说明**：主应用在未配置 `POCKET_REDCLAW_BASE_URL` 时会优雅降级，RedClaw 端点返回 503
 - **影响**：不影响核心应用功能，仅用于集成测试
 
@@ -351,7 +361,8 @@ POCKET_TEST_POSTGRES_DSN='postgres://user:password@127.0.0.1:5432/pocket_test?ss
 make test-pg
 
 # 前端类型检查
-cd frontend
+# ★ 2026-12-04 订正：原写 `cd frontend`，但上文已 `cd backend` ⇒ 解析到 `backend/frontend`（不存在）会中断。
+cd ../frontend
 npm run typecheck
 ```
 
@@ -533,7 +544,8 @@ MIT License - 详见 [LICENSE](LICENSE) 文件
 
 **Built with ❤️ by the AI Work Mess Team**
 
-*Last Updated: 2026-09-07*
+*Last Updated: 2026-12-03*  ★ 2026-12-04 订正：原写 2026-09-07（与下方「最近更新」节的 2026-11-28 自相矛盾；
+  末次提交为 `2130c40d`，2026-12-03）
 
 ## 最近更新
 

@@ -4,6 +4,9 @@
 
 ## 🆕 最新文档
 
+- **[两周审计报告](TWO_WEEK_AUDIT_2026-11-27.md)** (2026-11-27) - 2026-11-27 两周审计
+★ 2026-12-04 订正：本节原只列 2026-11-14 一条，而 `docs/` 根目录最新文档已到 **2026-11-27**
+（`git ls-files docs/TWO_WEEK_AUDIT_2026-11-27.md` 已入库）；另 105 篇根级 md 中有 **79 篇**未被本索引提及。
 - **[个人知识库集成方案与实施规划](2026-11-14-knowledge-base-integration-plan.md)** (2026-11-14) - 完整的知识库集成设计方案，包含业界最佳实践分析（Joplin/Trilium/Logseq/AppFlowy）、技术架构设计、API 设计和 6 周实施路线图
 
 ## 现行总览（2026-09-08 三件套）
@@ -95,5 +98,8 @@
 - `archive/2026-07/` — 2026 年 6–7 月开发期报告（部署/交付/测试/OpenCode 适配系列）、I18N 实施报告；被取代的 `MOBILE_ARCHITECTURE_V2.md`、`NAVIGATION_ARCHITECTURE.md`、`2026-07-03-mobile-interaction-optimization.md`、`FEISHU_CALLBACK_INTEGRATION.md`
 - `archive/2026-08/` — 8 月审计与交接（AUDIT_ROUND_7、SECURITY_AUDIT_R8、P0–P3 移动端验证）、`全面优化v1/`、`v4-融合对齐.md`、`AUTH_REDCLAW_MIGRATION.md`、`优化v4/`（被 `新架构v1/` 取代的方案文件；运行报告仍在 `docs/优化v4/reports/`）、8 月底分布式 AI 平台 / JSON 查看会话交接
 - `archive/2026-09/` — 9 月一次性审计报告（`AUDIT_REPORT_2026-09-05.md`、`FEATURE_AUDIT_2026Q1.md`、`HANDOVER_2026Q1.md`、RedClaw 移动端认证验收报告）
+- `archive/2026-10/` … `archive/2026-11-27/` 及 `acc/`、`completion/`、`deployment/`、`features/`、`maestro/`、`phases/`、`testing/` 等
+  ★ 2026-12-04 订正：本清单原只列 3 个月份目录，实测 `docs/archive/` 下共 **19** 个子目录（`ls -d docs/archive/*/` 实测）。
+- 另有仓库根 `test-reports/`（2026-11-27 真机冒烟与订阅测试，9 份，提交 `2130c40d`）—— ★ 2026-12-04 补登记：此前未在索引中。
 
 > 归档约定：被 `governance/SUPERSEDED.md` 标记或使命完结的过程文档移入对应月份目录；现行契约/方案保持原位。

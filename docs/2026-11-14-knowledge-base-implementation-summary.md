@@ -23,7 +23,7 @@
 
 ### 2. 完整的设计方案文档
 
-创建了 **[docs/2026-11-14-knowledge-base-integration-plan.md](docs/2026-11-14-knowledge-base-integration-plan.md)**，包含：
+创建了 **[2026-11-14-knowledge-base-integration-plan.md](2026-11-14-knowledge-base-integration-plan.md)**，包含：
 
 #### 2.1 现状分析
 - 已有能力盘点（Notes 模块、Memora 集成、Kxmemory 契约）
@@ -69,7 +69,7 @@ Memora Service (FastAPI) - AI增强
 ### 3. Phase 1 实施：数据模型与 Backend
 
 #### 3.1 数据库 Schema 扩展
-创建了 **[backend/migrations/20261114_knowledge_base_schema.sql](backend/migrations/20261114_knowledge_base_schema.sql)**：
+创建了 **[backend/migrations/20261114_knowledge_base_schema.sql](../backend/migrations/20261114_knowledge_base_schema.sql)**：
 
 **新增表**：
 - `notebooks`: 笔记本（支持嵌套、图标、颜色）
@@ -95,13 +95,13 @@ Memora Service (FastAPI) - AI增强
 
 #### 3.2 Backend Go 实现
 
-**[backend/internal/notebooks/notebook.go](backend/internal/notebooks/notebook.go)**：
+**[backend/internal/notebooks/notebook.go](../backend/internal/notebooks/notebook.go)**：
 - `Notebook` 结构体（支持树形结构）
 - `Store` 完整 CRUD 操作
 - `buildNotebookTree()` 树形结构构建
 - 笔记统计查询
 
-**[backend/internal/notelinks/notelink.go](backend/internal/notelinks/notelink.go)**：
+**[backend/internal/notelinks/notelink.go](../backend/internal/notelinks/notelink.go)**：
 - `NoteLink` 结构体（多种链接类型）
 - `Store` CRUD 操作
 - `GetOutgoingLinks()` / `GetIncomingLinks()` 双向查询
@@ -109,7 +109,7 @@ Memora Service (FastAPI) - AI增强
 
 ### 4. 文档更新
 
-更新了 **[docs/README.md](docs/README.md)**：
+更新了 **[README.md](README.md)**：
 - 在文档索引顶部添加"最新文档"章节
 - 链接到新的知识库集成方案文档
 
