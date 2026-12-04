@@ -134,17 +134,76 @@ Casdoor）+ tmpfs 隔离 + 随机口令 dev 旁路，只绑 127.0.0.1，全量�
 | 部署演练 | 本地蓝绿全流程（含坏镜像回滚） | 候选 0 FAIL；切换/回滚符合预期 |
 | 真机 Maestro | `POCKET_SERIAL=4c308e2e node scripts/maestro-run.mjs .maestro/local-dev-smoke.yaml` | 3/3 Flows Passed（59s） |
 | 生产基线 | `POCKET_AUTH_MODE=sso-direct … verify-ecosystem-apis.sh`（openpocket.itestu.cn） | 3 PASS / 10 FAIL（五通道断，见 §1-P1） |
+| 生产终验 | 同上（切换三次后） | **15 PASS / 0 FAIL / 0 WARN**（见 §6 对照表） |
 
-## 6. 遗留与移交
+## 6. 生产切换实录（2026-12-05 02:15–02:22，211）
 
-1. **211 五通道对齐**待执行（`fix-211-memora-wiring.sh --apply` 只覆盖 Memora 三项；
-   ACC/Companion 密钥、网关模型表需要逐一对齐后在切换窗口验证）。
-2. 生产 pocketd 仍是 f013f9e8（落后 111 提交）；切换前后各跑一次 §5 生产验收做对照。
-3. ACC MCP（会话面/sessions）211 未通：`POCKET_MCP_TENANT_ID=kaixuan` 与 runtime 的
-   租户关系未核实（本地口径是 `tenant-a`）。
+切换前并发复查通过（compose mtime 未变、无外来 SSH 会话）。执行顺序与结果：
+
+1. `fix-211-memora-wiring.sh --apply`：建 memora 项目 `openpocket`（owner=pocketd）→
+   V2 通道实测 200 → compose 三键更新（备份 `.bak-memora-wiring-20261205-015651`）。
+2. 第一次 `deploy-211.sh --backend-only`：**候选门禁按设计拦截**——Memora 已通
+   （v2.ok=true），但 ACC/Companion/网关仍断（7 FAIL），生产零改动。这次"失败"
+   正是候选阶段存在的意义：不带半通配置上生产。
+3. 据候选暴露的断点继续取证，又定位三项新根因：
+   - ACC：`POCKET_ACC_CONTROL_SECRET` ≠ acc-go-211 `AUTH_TOKEN_SECRET`（自造值）；
+   - Companion：`POCKET_COMPANION_URL` 指向**陈旧 Mac IP** `.35:12110`（应为本栈
+     `companion-211:18095`），且密钥≠；
+   - LLM 网关：compose 里 `POCKET_LLM_GATEWAY_API_KEY` 是**空字符串**（此前所有
+     503/401 的真源头），网关本体健康（llm.itestu.cn = 211 本机网关的 nginx 入口）。
+   五键一次性对齐（备份 `.bak-upstream-wiring-20261205-021533`）。
+4. 第二次 `deploy-211.sh --backend-only`（release-20261204T181552Z）：候选
+   **14 PASS / 1 WARN / 0 FAIL**（ACC 首次真实拉到 178 agents/50 tasks/5 projects）→
+   切换成功 → 回滚锚点 `rollback-20261204T181552Z`。
+5. 生产验收暴露 `/api/acc/sessions` MCP 401：`POCKET_MCP_API_KEY` 也是自造值
+   （MCP JWT 的 HMAC secret 应为 ACC 的 `AUTH_TOKEN_SECRET`，见
+   `backend/internal/mcp/client.go` 注释）。对齐（备份 `.bak-mcpkey-20261205-021818`）。
+6. 第三次 `deploy-211.sh --backend-only`（release-20261204T181922Z）：候选 0 FAIL →
+   切换完成，生产容器 rev=`eab7916f` healthy。
+7. 生产验收最后一项 `llm/stream` 301：排查后确认是**验收脚本自身的 bug**
+   （`HTTPConnection` 对 https 目标用了明文连接）——修复 `b995c349`。
+
+### 切换前后对照（同口径验收 `scripts/verify-ecosystem-apis.sh` @ openpocket.itestu.cn）
+
+| 检查项 | 切换前 (f013f9e8) | 切换后 (eab7916f) |
+|---|---|---|
+| healthz / SSO 直登 / auth/me | PASS / PASS / PASS | PASS / PASS / PASS |
+| acc agents / tasks / projects | 502 / 502 / 502 | **PASS** source=acc（179/50/5） |
+| acc approvals / runs | 502 / 502 | **PASS**（companion） |
+| acc sessions (MCP) | 502 | **PASS** count=50 |
+| memora/status | 502（旧通道 401，v2 不可见） | **PASS** reachable=true, v2.ok=true |
+| memora/notes/search | 502 | **PASS** |
+| llm/models / chat / stream / auto | 503 / FAIL / FAIL / FAIL | **PASS ×4**（15 模型，真实推理） |
+| **合计** | **3 PASS / 10 FAIL** | **15 PASS / 0 FAIL / 0 WARN** |
+
+211 compose 备份链（均 `docker-compose.platform.yml.bak-*`）：memora-wiring-20261205-015651 →
+upstream-wiring-20261205-021533 → mcpkey-20261205-021818。回滚锚点：
+`rollback-20261204T181552Z`、`rollback-20261204T181922Z`（镜像 id 345481bf=f013f9e8）。
+
+### 生产遗留
+
+- `POCKET_MCP_BASE_URL` 仍为 `http://192.168.31.211:4101/api/v2/mcp`（宿主 IP 形态，
+  可用；改容器网络名属锦上添花，未动）。
+- `llm.kxpms.cn`（154 生产网关）对 211 pocketd 的旧 key 已失效——该 key 本来就是
+  空值，无实际影响；若要回归 154 网关需在那里签发新 key（网关域凭据，非本仓边界）。
+- memora 项目 `openpocket` 搜索为空（total=0）属预期（新项目无笔记）。
+
+## 7. 遗留与移交
+
+1. ~~211 五通道对齐~~ ✅ 已完成（见 §6），生产验收 15/15。
+2. ~~生产 pocketd 落后 111 提交~~ ✅ 已切到 eab7916f。
+3. ACC MCP ✅ 已通（密钥对齐后 count=50）；`POCKET_MCP_BASE_URL` 仍是宿主 IP 形态
+   （可用，容器网络名优化未做）。
 4. 154/245：仓库脚本为**首次装机**入口（强制 root + 服务器 `.env` + PG@252），两机
-   当前无 OpenPocket 部署痕迹；`deploy-245.sh`/`deploy-154.sh` 按设计 fail-closed。
-   在运维提供生产 `.env` 决策前不存在「部署到 154/245」的可执行动作——不伪造配置。
+   经只读预检确认**无 OpenPocket 部署痕迹**（154 的 8090 是 nginx/llm-gateway 站点）；
+   `deploy-245.sh`/`deploy-154.sh` 按设计 fail-closed。在运维提供生产 `.env` 决策前
+   不存在「部署到 154/245」的可执行动作——不伪造配置。
 5. 密钥卫生：`docs/2026-11-18-*.md` 曾明文提交 2 个密钥（已打码，**git 历史仍在**，
    应视为泄露并轮换）。设备本地库主密码本轮由我重设（测试装置需要；具体值不写入
    仓库，需要时向会话执行者索取）。
+6. llm.itestu.cn 上 211 本机网关的 key 与 companion-211 共用；若网关侧做 key 轮换，
+   pocketd 的 `POCKET_LLM_GATEWAY_API_KEY` 需同步更新。
+7. 设备端 App（4c308e2e）仍指向本机 dev 后端 `192.168.31.32:8088`；要改打生产
+   `openpocket.itestu.cn` 需重新出生产基线 APK（构建链路见记忆
+   openpocket-casdoor-auth-cutover-2026-11-19）。
+
