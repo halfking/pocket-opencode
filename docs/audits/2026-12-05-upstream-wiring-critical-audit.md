@@ -203,7 +203,47 @@ upstream-wiring-20261205-021533 → mcpkey-20261205-021818。回滚锚点：
    仓库，需要时向会话执行者索取）。
 6. llm.itestu.cn 上 211 本机网关的 key 与 companion-211 共用；若网关侧做 key 轮换，
    pocketd 的 `POCKET_LLM_GATEWAY_API_KEY` 需同步更新。
-7. 设备端 App（4c308e2e）仍指向本机 dev 后端 `192.168.31.32:8088`；要改打生产
-   `openpocket.itestu.cn` 需重新出生产基线 APK（构建链路见记忆
-   openpocket-casdoor-auth-cutover-2026-11-19）。
+7. ~~设备端 App（4c308e2e）仍指向本机 dev 后端 `192.168.31.32:8088`~~ ✅ 已完成（见 §8）：
+   生产基线 APK 已构建、装机并通过 Maestro 生产面冒烟。
+
+## 8. 生产基线 APK 真机冒烟（2026-12-05 06:12–06:56，同日补完）
+
+### 构建与装机
+
+| 步骤 | 命令/方式 | 结果 |
+|---|---|---|
+| vite 构建 | `VITE_API_BASE=https://openpocket.itestu.cn node scripts/build-mobile.mjs android prod`（mode=production，守卫全过） | `index-BNLO8fmE.js` 烧进 `VITE_API_BASE:"https://openpocket.itestu.cn"` |
+| gradle 打包 | `cd frontend/android && ./gradlew assembleDebug`（build-mobile.mjs 不含此步，时间戳陷阱） | BUILD SUCCESSFUL，APK 内 bundle md5 与 dist 一致 |
+| 装机 | `ANDROID_SERIAL=4c308e2e scripts/hyperos-install.sh <apk>`（弹窗按文案点「继续安装」） | Success，versionName 1.2.0-openpocket @06:12 |
+
+### 验收
+
+| 验证 | 命令/方式 | 结果 |
+|---|---|---|
+| 生产 15 项 | `POCKET_API_BASE=https://openpocket.itestu.cn POCKET_AUTH_MODE=sso-direct scripts/verify-ecosystem-apis.sh` | **15 PASS / 0 FAIL / 0 WARN**（与 §6 终验同口径复现） |
+| 真机生产面冒烟 | `POCKET_SERIAL=4c308e2e POCKET_API_BASE=https://openpocket.itestu.cn POCKET_DEV_USER=admin POCKET_DEV_PASS=<casdoor 口令> node scripts/maestro-run.mjs .maestro/prod-baseline-smoke.yaml` | **3/3 Flows Passed（63s）**：SSO 直连登录（direct-login 真发 Casdoor）→ 主密码 → token 359 字符后端 `/api/auth/me` 200 → 本地库解锁 → 首页/笔记/消息/更多四页签断言 |
+| 证据 | 截图 5 张 + 验收全文 | `test-evidence/2026-12-05-prod-apk-smoke/`（gitignore，不入库） |
+
+### 冒烟暴露的两个坑（已修/已绕）
+
+1. **旧安装残留 localStorage 覆盖**：升级安装不清数据，`pocket_api_base` 仍指向
+   dev 后端 → 登录页退回 legacy 表单。`pm clear` 后生产基址才生效（新版 preflight
+   在 https 模式不动基址，此后无此问题）。
+2. **preflight 首次跑在 dev 口径**：`maestro-run.mjs` 不带 `POCKET_API_BASE` 时会
+   把 App 基址改写为 `127.0.0.1:8088`（reverse 守卫）。生产冒烟必须显式传
+   `POCKET_API_BASE=https://openpocket.itestu.cn`（harness 已支持：https 前缀
+   自动跳过 reverse）。
+
+### Casdoor 侧口径（本轮排查副产品）
+
+- `auth.itestu.cn` 链路实测：edge(443) → ns-gateway(100.106.67.198:8000) →
+  `127.0.0.1:28001` 原生 casdoor-server → `acc-pg17` 的 `casdoor` 库（DSN 角色为
+  `casdoor`）；`redclaw/admin` 与 `built-in/admin` 的口令均为 `RedClaw@2026`
+  （bcrypt 全量核验）。
+- Casdoor 侧 beego 文件缓存目录 `/opt/kxpms.cn/casdoor/tmp/` 会持久缓存 user 对象：
+  直改 DB 后**必须** `systemctl restart kx-casdoor` 才生效（本轮已重启一次，
+  属认证面短暂扰动；已签发 JWT 不受影响）。
+- 冒烟前 `signin_wrong_times` 多次误计数已归零（direct-login 的
+  「用户名或密码错误（或账号已被临时锁定）」把 wrong-password 与 frozen 混在一句，
+  排障时看 `users.signin_wrong_times` 与 casdoor 日志 `API: [...] signed in` 行）。
 

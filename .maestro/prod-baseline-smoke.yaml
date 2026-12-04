@@ -1,0 +1,137 @@
+# 生产基线包（VITE_API_BASE=https://openpocket.itestu.cn）真机冒烟
+#
+# 与 local-dev-smoke.yaml 的差别只在登录分支：
+#   生产包登录页是 SSO 无跳转直连表单（「企业账号登录（Casdoor）」按钮，
+#   POST /api/auth/sso/direct-login），dev 旁路的「密码登录」标签面不存在。
+#
+# 口令全部经环境变量注入，本文件里没有任何明文：
+#   POCKET_SSO_USER / POCKET_SSO_PASS —— Casdoor 企业账号（redclaw/admin）
+#   POCKET_MASTER                     —— 本地库主密码
+#
+# ⚠️ 沿用 local-dev-smoke 2026-12-05 实测结论（Redmi 4c308e2e / HyperOS）：
+#   · 不用 launchApp：由外部 monkey 拉起（MIUI 会拦 start）。
+#   · 输入一律按 label 文案定位（小米安全键盘会挤偏 index），pressKey: Enter 提交。
+#   · 「保存密码」系统对话框先点「取消/不保存」。
+appId: com.kaixuan.opencode.pocket
+---
+# WebView 首帧要 ~45s 才发布无障碍树，超时给足。
+- extendedWaitUntil:
+    visible: ".*企业账号登录.*|.*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*创建主密码.*|.*保存密码.*|.*不保存.*"
+    timeout: 90000
+
+# 系统级「保存密码」对话框（登录后可能弹出）
+- runFlow:
+    when:
+      visible: ".*更新密码.*|.*保存密码.*|.*不保存.*"
+    commands:
+      - tapOn: "取消|不保存|以后再说|Not now|Cancel"
+      - extendedWaitUntil:
+          notVisible: ".*更新密码.*|.*保存密码.*|.*不保存.*"
+          timeout: 10000
+
+# SSO 直连表单：admin / Casdoor 口令 →「企业账号登录（Casdoor）」
+- runFlow:
+    when:
+      visible: ".*企业账号登录.*"
+    commands:
+      - tapOn: "用户名"
+      - eraseText
+      - inputText: ${POCKET_SSO_USER}
+      - tapOn: "密码"
+      - eraseText
+      - inputText: ${POCKET_SSO_PASS}
+      # 不点按钮（软键盘弹出时按钮坐标漂），直接 Enter 提交
+      - pressKey: Enter
+      - extendedWaitUntil:
+          visible: ".*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*创建主密码.*|.*更新密码.*|.*保存密码.*|.*不保存.*|.*登录失败.*|.*密码.*"
+          timeout: 60000
+      - runFlow:
+          when:
+            visible: ".*更新密码.*|.*保存密码.*|.*不保存.*"
+          commands:
+            - tapOn: "取消|不保存|以后再说|Not now|Cancel"
+            - extendedWaitUntil:
+                visible: ".*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*创建主密码.*"
+                timeout: 30000
+
+# D. 登录成功但没有主密码：创建之
+- runFlow:
+    when:
+      visible: ".*创建主密码.*"
+    commands:
+      - runFlow: _set-master-password.yaml
+
+# B. 已登录但本地库未解锁
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+
+# ── 收尾硬判据：登录页 / 解锁页 / 主密码弹窗都必须不在了 ──
+- assertVisible: ".*打开菜单.*|.*Open menu.*"
+- assertNotVisible: "解锁本地数据"
+- assertNotVisible: "企业账号登录"
+- assertNotVisible: "创建主密码"
+- assertVisible: ".*AI 工具.*"
+- takeScreenshot: "prod-smoke-01-home"
+
+# ⚠️ 本地加密库的解锁守卫可能在首次进入受保护路由时才弹，逐页再处置
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+- tapOn: "笔记|Notes"
+- extendedWaitUntil:
+    visible: ".*录音记一笔.*|.*新建笔记.*|.*全部笔记.*|.*解锁本地数据.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+- extendedWaitUntil:
+    visible: ".*录音记一笔.*|.*新建笔记.*|.*全部笔记.*"
+    timeout: 30000
+- assertVisible: ".*手记.*|.*会议纪要.*|.*全部笔记.*"
+- takeScreenshot: "prod-smoke-02-notes"
+
+- tapOn: "消息|Messages"
+- extendedWaitUntil:
+    visible: ".*查看方式.*|.*时间线.*|.*没有新消息.*"
+    timeout: 30000
+- assertVisible: ".*时间线.*|.*日历.*|.*没有新消息.*"
+- takeScreenshot: "prod-smoke-03-messages"
+
+- tapOn: "更多|More"
+- extendedWaitUntil:
+    visible: ".*更多功能.*|.*设置.*"
+    timeout: 30000
+- assertVisible: ".*设置.*"
+- assertVisible: ".*运维与高级.*"
+- assertVisible: ".*智能体市场.*|.*技能市场.*"
+- takeScreenshot: "prod-smoke-04-more"
+
+- tapOn: "首页|Home"
+- extendedWaitUntil:
+    visible: ".*AI 工具.*"
+    timeout: 30000
+- assertVisible: ".*快速提问.*"
+- assertNotVisible: "企业账号登录"
+- takeScreenshot: "prod-smoke-05-complete"
