@@ -59,11 +59,13 @@ docs(phase3): Phase 3 VAD优化真机验证报告（2026-11-18）
 ```yaml
 # ACC Runtime Integration
 POCKET_ACC_RUNTIME_URL: "http://192.168.31.211:4101"
-POCKET_ACC_CONTROL_SECRET: "YbbJOnB0U8q1yQQTnsdZNxAHuEZm7jxdH1ztIuNO"
+POCKET_ACC_CONTROL_SECRET: "<REDACTED 2026-12-05：acc-go 的 AUTH_TOKEN_SECRET，见 211 compose>"
 
 # Memora Integration
+# ⚠ 2026-12-05 勘误：下面三项按本节原值配置后 pocketd→memora 两条通道全不通，
+#   正确值见本节末尾「勘误」。
 POCKET_MEMORA_BASE_URL: "http://192.168.31.211:8091"
-POCKET_MEMORA_JWT_SECRET: "kxmemory2024secret"
+POCKET_MEMORA_JWT_SECRET: "<REDACTED 2026-12-05：原值是自造的，并非 memora 的 JWT_SECRET>"
 POCKET_MEMORA_TENANT_ID: "default"
 POCKET_MEMORA_PROJECT_ID: "default"
 POCKET_MEMORA_USER_ID: "pocketd"
@@ -71,6 +73,24 @@ POCKET_MEMORA_V2_JWT_ISSUER: "pocketd"
 POCKET_MEMORA_V2_JWT_AUDIENCE: "memora-api"
 POCKET_MEMORA_V2_JWT_SCOPE: "notebook.read notebook.write"
 ```
+
+> **勘误（2026-12-05 审计，211 主机实测）**：上面这组 Memora 配置**三项都不对**，
+> 按它配完 pocketd→memora 两条通道全部被拒，且当时的验证只看到「配置已加载、
+> 端口已监听」，没有发过一次真实请求：
+>
+> | 项 | 本节原值 | 211 上的实际 | 后果 |
+> |---|---|---|---|
+> | `POCKET_MEMORA_JWT_SECRET` | 自造值 | 与 memora 容器的 `JWT_SECRET` 不一致（指纹不同） | 旧通道 `/api/health`、`/api/stats` → 401 `invalid token`，`/api/memora/status` 回 502 |
+> | `POCKET_MEMORA_V2_JWT_ISSUER` | `pocketd` | memora 配的是 `MEMORA_V2_JWT_ISSUER=memora`，且其校验器只要配了 issuer 就要求 `iss` 精确相等 | V2 notebook 通道 → 401 `valid bearer service JWT required` |
+> | `POCKET_MEMORA_PROJECT_ID` | `default` | memora 库里没有这个 project，也没有 `pocketd` 这个 owner | 密钥、issuer 都对之后仍 → 403 `project_forbidden / project_not_found` |
+>
+> 正确做法：密钥取 memora 进程实际加载的 `JWT_SECRET`；issuer 配成 memora 侧的
+> `MEMORA_V2_JWT_ISSUER`；project 用库里真实存在且 `owner = POCKET_MEMORA_USER_ID`
+> 的那一个（其它服务都是「专用 project + 专用 owner」，如 `agent-companion/acc-system`）。
+> 验收口径：`GET /api/memora/status` 必须 `reachable=true` **且** `v2.ok=true`。
+>
+> 另：本节原先明文提交了 `POCKET_ACC_CONTROL_SECRET` 与 `POCKET_MEMORA_JWT_SECRET`
+> 的值，已打码；这两个值仍在 git 历史里，应视为已泄露并轮换。
 
 **部署操作**:
 ```bash
@@ -225,7 +245,7 @@ Error: 委托失败 503："ACC MCP client not configured\n"
 1. **配置ACC MCP客户端**
    ```yaml
    POCKET_MCP_BASE_URL: "http://192.168.31.211:4101/mcp"
-   POCKET_MCP_API_KEY: "YbbJOnB0U8q1yQQTnsdZNxAHuEZm7jxdH1ztIuNO"
+   POCKET_MCP_API_KEY: "<REDACTED 2026-12-05：与 POCKET_ACC_CONTROL_SECRET 同值，见 211 compose；已视为泄露待轮换>"
    POCKET_MCP_TENANT_ID: "default"
    ```
 
@@ -326,8 +346,8 @@ OpenPocket (创建会议)
 - **Memora端口**: 8091
 
 ### 认证信息
-- **ACC Control Secret**: YbbJOnB0U8q1yQQTnsdZNxAHuEZm7jxdH1ztIuNO
-- **Memora JWT Secret**: kxmemory2024secret
+- **ACC Control Secret**: <REDACTED 2026-12-05>
+- **Memora JWT Secret**: <REDACTED 2026-12-05>
 - **租户ID**: default
 - **项目ID**: default
 
