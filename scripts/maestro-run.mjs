@@ -1779,7 +1779,17 @@ async function ensureLocalDbUnlocked() {
 // 2026-10-02 就是这么写的，顺序错了以后登录成功必然误报 exit 3。
 // POCKET_SKIP_CDP_LOGIN=1 可跳过（例如只想验「未登录态被正确弹回」的 flow）。
 if (process.env.POCKET_SKIP_CDP_LOGIN !== '1') {
+  // ★ 2026-12-05：SSO 直连表单的密码与 dev 旁路密码是**两套凭据**——
+  //   生产面（oidcOnly）SSO 表单要的是 Casdoor 口令（POCKET_SSO_PASS），
+  //   dev 旁路面才是 DEV_PASS。原先一律填 DEV_PASS：生产面 401，
+  //   而「登录成功」判定只看 hash 离开 #/login + 本地残留旧 token 长度>100
+  //   ⇒ 假绿（本轮 4c308e2e 实测：Veritrans&9527 敲进 Casdoor 表单，
+  //   实际 401，却报「登录成功，已进入 #/ai」）。
+  //   填哪个值取决于页面当前渲染的是哪张表单，在下面的 CDP 表达式里
+  //   按「SSO 表单命中与否」分别取值。
+  const ssoPass = process.env.POCKET_SSO_PASS || ''
   const passJson = JSON.stringify(DEV_PASS)
+  const ssoPassJson = JSON.stringify(ssoPass)
   const userJson = JSON.stringify(process.env.POCKET_DEV_USER || 'admin')
   // 按 placeholder 定位，不按下标：下标取决于当前 Tab 和指纹区块，
   // 一旦 App 停在「解锁」界面（BUG-AV 场景：已登录但 crypto 未初始化）
@@ -1802,8 +1812,14 @@ if (process.env.POCKET_SKIP_CDP_LOGIN !== '1') {
     var sp = document.getElementById('sso-direct-password')
       || ins.filter(function (e) { return (e.placeholder || '') === 'Casdoor 企业账号密码'; })[0];
     if (su && sp) {
+      // 生产 SSO 表单必须用 Casdoor 口令。没配 POCKET_SSO_PASS 就响亮失败：
+      //   把 dev 口令敲进 Casdoor 必然 401，再撞上 Casdoor 防爆破冻结（15 分钟），
+      //   把真正的登录测试也一起拖死（2026-12-05 实训）。
+      if (!${ssoPassJson}.length) {
+        return 'err-no-sso-pass: 生产 SSO 表单需要 POCKET_SSO_PASS（Casdoor 口令），本轮未提供';
+      }
       put(su, ${userJson});
-      put(sp, ${passJson});
+      put(sp, ${ssoPassJson});
       return 'ok sso user=' + su.value.length + '字符 pass=' + sp.value.length + '字符';
     }
     // —— 旧：本地凭据面（dev 旁路）——
@@ -1824,6 +1840,11 @@ if (process.env.POCKET_SKIP_CDP_LOGIN !== '1') {
   })()`)
   if (typeof filled !== 'string' || !filled.startsWith('ok ')) {
     console.error(`[preflight] ❌ 填登录表单失败：${filled}`)
+    process.exit(3)
+  }
+  if (filled.includes('err-no-sso-pass')) {
+    console.error('[preflight] ❌ 生产 SSO 表单需要 POCKET_SSO_PASS（Casdoor 口令）。')
+    console.error('           dev 口令敲进 Casdoor 必然 401，还会触发 Casdoor 防爆破冻结（15 分钟）。')
     process.exit(3)
   }
   console.log(`[preflight] 已填登录表单（${filled.slice(3)}，用户 ${userJson}）`)
@@ -2119,20 +2140,44 @@ if (process.env.POCKET_SKIP_CDP_LOGIN !== '1') {
     console.error('           不接受「先这样」——本轮所有断言都建立在已登录之上。')
     process.exit(3)
   }
-  // 登录成功的判据不能是「hash 变了」——必须回到后端确认这个会话真的能用。
-  // token 是 App 启动时 /api/auth/refresh 续期出来的，同为 291 字符但内容已变，
-  // 比字符串毫无意义（见本文件上方说明）。这里读后端自己的判据。
+  // 登录成功的判据不能是「hash 变了」也不能是「token 长度>100」——
+  //   ⚠️ 2026-12-05 实训（4c308e2e / 生产面）：两道判定**同时被骗过**——
+  //   Casdoor 401 登录失败后，App 里残留的**上一轮旧 token**（283 字符）仍在
+  //   localStorage 里，长度检查照过；hash 在 30s 轮询里某一瞬读到的是
+  //   解锁探针残留的 `#/login?...&unlock=1` 变体路由之外的时刻，
+  //   于是报「登录成功，已进入 #/ai」——实际后端 /api/auth/me 对该 token 回 401。
+  //   这正是审计报告批评的「HTTP 200 假绿」在 harness 里的同款缺陷。
+  // ⇒ 真判据：**用这个 token 打后端 /api/auth/me**，200 才算登录成功。
+  //   （旧 token 被后端拒 ⇒ 401 ⇒ 如实报失败。）
   const probe = await cdpEval(`(function(){
     try {
       var t = localStorage.getItem('pocket_token') || '';
       return t.length;
     } catch (e) { return -1; }
   })()`)
-  console.log(`[preflight] 登录后 App 内 token 长度=${probe} 字符（下一步由 flow 验后端是否接受）`)
+  console.log(`[preflight] 登录后 App 内 token 长度=${probe} 字符（下一步验后端是否接受）`)
   if (!(typeof probe === 'number' && probe > 100)) {
     console.error('           登录后本地没有像样的 token，登录没有真正落库。')
     process.exit(3)
   }
+  const meStatus = await cdpEval(`(function(){
+    // App 的真实基址取它自己 localStorage 里的 pocket_api_base（与被测物一致），
+    // 读不到再退 harness 的 POCKET_API_BASE。
+    var base = '';
+    try { base = localStorage.getItem('pocket_api_base') || ''; } catch (e) {}
+    if (!base) base = '${(process.env.POCKET_API_BASE || 'http://127.0.0.1:8088').replace(/'/g, '')}';
+    return fetch(base + '/api/auth/me', {
+      headers: { Authorization: 'Bearer ' + (localStorage.getItem('pocket_token') || '') }
+    }).then(function (r) { return r.status }).catch(function (e) { return 'ERR:' + String(e).slice(0, 60) })
+  })()`, 15000)
+  console.log(`[preflight] 后端 /api/auth/me 用该 token 实测 = ${meStatus}`)
+  if (String(meStatus) !== '200') {
+    console.error(`[preflight] ❌ 登录假绿拦截：token 存在但后端判 ${meStatus}——这不是有效会话。`)
+    console.error('           多半是口令错了但残留了上一轮的旧 token（2026-12-05 实训）。')
+    console.error('           先清 App 登录态（或核对 POCKET_SSO_PASS/POCKET_DEV_PASS），别拿旧 token 充数。')
+    process.exit(3)
+  }
+  console.log('[preflight] 会话有效性确认：后端认这个 token ✅')
 }
 // 本地 SQLCipher 库要在**登录之后**才谈得上解锁：解锁屏的前提是「已有登录态」
 // （页面上原话：「检测到已有登录态，但本地加密库未解锁」）。所以这一步必须排在
@@ -2503,7 +2548,9 @@ function materializeFlowWithEnv(flow) {
   if (!/\$\{POCKET_[A-Z_]+\}/.test(raw)) return { file: flow, cleanup: null }
 
   const secrets = {}
-  for (const key of ['POCKET_DEV_PASS', 'POCKET_MASTER']) {
+  // POCKET_SSO_USER/POCKET_SSO_PASS：生产面 SSO direct-login 表单用的 Casdoor
+  //   账号（.maestro/prod-smoke.yaml）。与 DEV_PASS 一样只经临时 env 块传递。
+  for (const key of ['POCKET_DEV_PASS', 'POCKET_MASTER', 'POCKET_SSO_USER', 'POCKET_SSO_PASS']) {
     const v = maestroEnv[key]
     if (typeof v === 'string' && v.length) secrets[key] = v
   }
@@ -2621,7 +2668,7 @@ const runOne = (flow) => {
       try { unlinkSync(cleanup) } catch { /* 临时文件删不掉不该让跑批崩掉 */ }
     }
     // 抹掉本轮落盘产物里的口令明文（口令只应存在于进程 env 与临时 flow 里）。
-    const secrets = [process.env.POCKET_DEV_PASS, process.env.POCKET_AUTH_PASS, process.env.POCKET_MASTER]
+    const secrets = [process.env.POCKET_DEV_PASS, process.env.POCKET_AUTH_PASS, process.env.POCKET_MASTER, process.env.POCKET_SSO_PASS, process.env.POCKET_SSO_USER]
     const n = scrubMaestroArtifacts(beforeDirs, secrets)
     if (n) console.error(`[secret] 已抹掉 ${n} 个 Maestro 产物文件里的口令明文`)
   }
