@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenPocket 批判式审计与生产切换总结（2026-12-05）</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --ink:#1a2233; --muted:#5b6472; --line:#e4e8ee; --blue:#2563eb; --green:#16a34a; --red:#dc2626; --amber:#d97706; --bg:#f6f8fb; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); line-height:1.65; }
+  .wrap { max-width:1080px; margin:0 auto; padding:32px 20px 64px; }
+  header h1 { font-size:26px; margin-bottom:6px; }
+  header .sub { color:var(--muted); font-size:14px; margin-bottom:20px; }
+  .badges { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:28px; }
+  .badge { font-size:12.5px; padding:4px 12px; border-radius:999px; background:#fff; border:1px solid var(--line); }
+  .badge.ok { color:var(--green); border-color:#bbf7d0; background:#f0fdf4; font-weight:600; }
+  .badge.warn { color:var(--amber); border-color:#fde68a; background:#fffbeb; }
+  h2 { font-size:19px; margin:34px 0 14px; padding-left:10px; border-left:4px solid var(--blue); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  .card .k { font-size:12.5px; color:var(--muted); }
+  .card .v { font-size:24px; font-weight:700; margin-top:2px; }
+  .card .v.ok { color:var(--green); } .card .v.bad { color:var(--red); }
+  .charts { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  .chartbox { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .chartbox h3 { font-size:14.5px; margin-bottom:10px; color:var(--muted); font-weight:600; }
+  .chartbox canvas { max-height:240px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:13.5px; }
+  th,td { padding:9px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { background:#f0f4f9; font-weight:600; font-size:12.5px; color:var(--muted); }
+  tr:last-child td { border-bottom:none; }
+  .pill { display:inline-block; font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; }
+  .pill.pass { background:#f0fdf4; color:var(--green); border:1px solid #bbf7d0; }
+  .pill.fail { background:#fef2f2; color:var(--red); border:1px solid #fecaca; }
+  .pill.dim { background:#f8fafc; color:var(--muted); border:1px solid var(--line); }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; background:#eef2f7; padding:1px 6px; border-radius:5px; }
+  pre { background:#0f172a; color:#dbe4f3; padding:14px 16px; border-radius:10px; font-size:12.5px; overflow-x:auto; line-height:1.55; }
+  pre code { background:none; padding:0; color:inherit; }
+  ul.tight { padding-left:20px; } ul.tight li { margin:5px 0; }
+  .risk { border-left:3px solid var(--amber); background:#fffbeb; padding:10px 14px; border-radius:0 8px 8px 0; margin:8px 0; font-size:13.5px; }
+  .note { color:var(--muted); font-size:12.5px; margin-top:8px; }
+  @media (max-width:760px){ .charts{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>OpenPocket 批判式审计与生产蓝绿切换</h1>
+  <div class="sub">2026-12-05 · 仓库 halfking/pocket-opencode · 主线 HEAD <code>9e27a410</code>（origin + codeup 已推送） · 生产 rev <code>eab7916f</code></div>
+  <div class="badges">
+    <span class="badge ok">生产验收 15/15 全绿</span>
+    <span class="badge ok">蓝绿切换 ×3 成功 · 回滚机制已演练</span>
+    <span class="badge ok">真机 Maestro 冒烟 3/3</span>
+    <span class="badge warn">154/245 不适用（需运维决策）</span>
+    <span class="badge warn">密钥轮换待办</span>
+  </div>
+</header>
+
+<div class="cards">
+  <div class="card"><div class="k">生产验收（切换前 → 后）</div><div class="v"><span class="pill fail">3 PASS / 10 FAIL</span> → <span class="pill pass">15 PASS / 0 FAIL</span></div></div>
+  <div class="card"><div class="k">定位并修复的接线根因（211）</div><div class="v bad">6 项</div></div>
+  <div class="card"><div class="k">订正的失实结论</div><div class="v bad">5 项</div></div>
+  <div class="card"><div class="k">后端全量测试</div><div class="v ok">75 包 ok</div></div>
+</div>
+
+<h2>验收对照：切换前 vs 切换后（同口径 openpocket.itestu.cn）</h2>
+<div class="charts">
+  <div class="chartbox">
+    <h3>各项检查结果（3/10 FAIL → 15/0 FAIL）</h3>
+    <canvas id="beforeAfter"></canvas>
+  </div>
+  <div class="chartbox">
+    <h3>六项接线根因分布（按通道）</h3>
+    <canvas id="rootCauses"></canvas>
+  </div>
+</div>
+
+<h2>结论 / 根因</h2>
+<table>
+<tr><th style="width:26%">结论</th><th>依据（事实）</th></tr>
+<tr><td><b>12-04「四上游全打通」不成立</b></td><td>验证跑在落后 37 提交的旧二进制上；memora 状态面只探旧通道（V2 401 不可见）；ACC 的 401 被静默降级成 registry fallback 后被当成「拉取成功」</td></tr>
+<tr><td><b>生产五通道全断的根因 = 配置自造</b></td><td>2026-11-18 集成时 pocketd 侧写入的值与上游实际加载值全部不一致：Memora 密钥/issuer/项目三层错、ACC 密钥错、Companion URL 指向陈旧 Mac IP 且密钥错、MCP 密钥错、LLM 网关 key 为[REDACTED:secret]</td></tr>
+<tr><td><b>验证口径缺陷是假绿之源</b></td><td>旧验收脚本把「HTTP 200」当通过、失败不改退出码；重写后任何 FAIL ⇒ exit 1，本轮实战拦截了一次带病切换</td></tr>
+<tr><td><b>修复后生产全绿</b></td><td>同口径验收 15/15：ACC 真实数据（179 agents/50 tasks/5 projects）、MCP 会话 50、memora v2.ok=true、15 模型真实推理（chat/stream/auto）</td></tr>
+</table>
+
+<h2>改动文件与关键行为</h2>
+<table>
+<tr><th style="width:34%">文件</th><th>关键行为</th></tr>
+<tr><td><code>backend/internal/memora/client.go</code></td><td>新增 <code>UpstreamError</code>（Method/Path/StatusCode/Body）；<code>IsUnauthorized()</code> 仅 401 为真；issuer 注释订正</td></tr>
+<tr><td><code>backend/internal/server/server_memora.go</code></td><td><code>/api/memora/status</code> 增加 v2 探针（真实 SearchNotes），401 回 issuer+修复提示；验收口径 = <code>reachable && v2.ok</code></td></tr>
+<tr><td><code>scripts/verify-ecosystem-apis.sh</code></td><td>重写：严格口径（source/v2.ok/内容断言/exit 1）、SSO 直登、现成 token；修复 https 目标误用明文连接的 stream 301 假失败</td></tr>
+<tr><td><code>deploy-211.sh</code> / <code>deploy/bin/switch-211.sh</code></td><td><code>--backend-only</code>（不动被有意停用的 frontend）；新镜像以 <code>release-&lt;ts&gt;</code> load、切流才改 <code>:amd64</code>；候选(绿)=生产环境剔除注册键+tmpfs+随机口令，FAIL 即中止；切流前 compose 指纹防并发；健康门+镜像一致性；自动回滚（锚点 <code>rollback-&lt;ts&gt;</code>）</td></tr>
+<tr><td><code>fix-211-memora-wiring.sh</code></td><td>以 memora 容器实际加载值为准（只打印指纹）；<code>--apply</code> 建专用项目 <code>openpocket</code> → 实测 200 才改 compose（备份/校验/失败恢复）</td></tr>
+<tr><td><code>scripts/hyperos-install.sh</code></td><td>HyperOS「USB 安装提示」按文案定位「继续安装」按钮（替代已证伪的盲点坐标）</td></tr>
+<tr><td><code>.maestro/local-dev-smoke.yaml</code></td><td>dev 构建真机冒烟四态全覆盖；登录/解锁改 label 定位（小米安全键盘挤偏 index）</td></tr>
+<tr><td><code>scripts/start-pocketd-local-stack.sh</code></td><td>本地四上游接线启动器：密钥从运行进程发现、只打印长度</td></tr>
+<tr><td><code>docs/audits/2026-12-05-upstream-wiring-critical-audit.md</code></td><td>审计报告：失实结论订正、211 断链指纹级证据、切换实录、3→15 对照表；<code>docs/README.md</code> 补索引</td></tr>
+<tr><td>归档/删除</td><td>失实验证报告删除；10 项未验证草稿移出仓库（<code>openpocket-untracked-drafts-2026-12-05/</code>）；两份失实记忆重写</td></tr>
+</table>
+
+<h2>测试命令与结果</h2>
+<pre><code>cd backend &amp;&amp; go test ./...                                   # 75 包 ok，exit 0
+go test ./internal/repohygiene/ -count=1                       # 密钥零容忍门禁 ok
+scripts/verify-ecosystem-apis.sh                               # 本地四路：13 PASS/1 WARN/0 FAIL
+deploy/bin/build-images.sh --arch amd64 --backend-only         # rev=9e152748 与提交一致
+# 本地蓝绿演练（蓝=f013f9e8 / 绿=9e152748，arm64）
+PROJECT=opp-rehearsal … bash deploy/bin/switch-211.sh          # 候选 13P/2W/0F → 切换 → 坏镜像自动回滚 ✅
+POCKET_SERIAL=4c308e2e node scripts/maestro-run.mjs .maestro/local-dev-smoke.yaml   # 3/3 Flows Passed (59s)
+bash fix-211-memora-wiring.sh --apply                          # 项目 openpocket 已建，V2 实测 200
+bash deploy-211.sh --backend-only                              # ×3：拦截→切换(181552Z)→切换(181922Z)
+POCKET_AUTH_MODE=sso-direct POCKET_API_BASE=https://openpocket.itestu.cn \
+  … scripts/verify-ecosystem-apis.sh                           # 切换前 3P/10F → 切换后 15P/0F/0W</code></pre>
+
+<h2>遗留风险</h2>
+<div class="risk"><b>密钥轮换</b>：<code>docs/2026-11-18-*.md</code> 的 git 历史中有 2 个明文密钥（已打码但历史仍在），应视为泄露并轮换；<code>llm.itestu.cn</code> 的 key 与 companion-211 共用，轮换需同步 pocketd。</div>
+<div class="risk"><b>154/245 未部署</b>：只读预检确认两机无 OpenPocket 足迹；<code>deploy-154.sh</code>/<code>deploy-245.sh</code> 是首次装机入口且 fail-closed（无生产 .env 拒绝启动）。需要运维决策（252 PG 建库、生产密钥、DSN）后才能装机——本轮未伪造配置。</div>
+<div class="risk"><b>ACC 任务派单写路径未端到端验证</b>：sessions/读面已通（count=50），但「真机发起 → ACC 委派 → 执行 → 回写」的写链路未在真机跑过；MCP_BASE_URL 仍是宿主 IP 形态（可用，未优化）。</div>
+<div class="risk"><b>测试装置变更披露</b>：设备本地库主密码本轮重设（值未入任何文件/仓库）；211 compose 留有 3 个 <code>.bak-*</code> 备份与 2 个回滚锚点镜像。</div>
+<div class="note">边界如实声明：compose 端口固定 ⇒ 切流那一下是数秒容器重建，不是零停机双活；候选(绿)因不能连生产库而带不了 <code>POCKET_ENV=production</code>，生产专属配置校验由切换后健康门兜底。</div>
+
+<h2>下一步（handoff 已生成）</h2>
+<ul class="tight">
+  <li>真机 App 出<b>生产基线 APK</b>（<code>VITE_API_BASE=https://openpocket.itestu.cn</code>）→ <code>hyperos-install.sh</code> 装机 → Maestro 对生产面冒烟</li>
+  <li>154/245 若拍板装机：252 PG 建库 + 生产 .env（密钥取各上游实际值）→ <code>sudo deploy-154.sh</code></li>
+  <li>密钥轮换（git 历史泄露的 2 个 + 共享网关 key）</li>
+  <li>ACC 任务派单写路径真机端到端验证</li>
+</ul>
+<p class="note">交接提示词（handoff）已于会话收尾时生成，存于会话临时目录；本图表总结即其配套交付物，归档于 <code>docs/audit-summary-2026-12-05.html</code>。</p>
+</div>
+
+<script>
+const pass = (ctx) => { ctx.options.plugins.legend.labels.color = '#5b6472'; };
+new Chart(document.getElementById('beforeAfter'), {
+  type: 'bar',
+  data: {
+    labels: ['切换前 (f013f9e8)', '切换后 (eab7916f)'],
+    datasets: [
+      { label: 'PASS', data: [3, 15], backgroundColor: '#16a34a', borderRadius: 6 },
+      { label: 'WARN', data: [0, 0], backgroundColor: '#d97706', borderRadius: 6 },
+      { label: 'FAIL', data: [10, 0], backgroundColor: '#dc2626', borderRadius: 6 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'bottom' } },
+    scales: { x: { stacked: true }, y: { stacked: true, max: 15, ticks: { stepSize: 3 } } }
+  }
+});
+new Chart(document.getElementById('rootCauses'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Memora 密钥', 'Memora issuer', 'Memora 项目', 'ACC 密钥', 'Companion URL+密钥', 'MCP 密钥', 'LLM 网关 key'],
+    datasets: [{ data: [1,1,1,1,1,1,1], backgroundColor: ['#2563eb','#3b82f6','#60a5fa','#dc2626','#d97706','#7c3aed','#0d9488'], borderWidth: 2 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } } }
+  }
+});
+</script>
+</body>
+</html>
