@@ -55,6 +55,9 @@ func (s *Server) handleMemoraStatus(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{"configured": true}
 	if err := s.memora.Health(ctx); err != nil {
 		out["reachable"] = false
+		if memora.IsUnauthorized(err) {
+			out["hint"] = "memora rejected the token: POCKET_MEMORA_JWT_SECRET must equal the memora-side JWT_SECRET"
+		}
 		out["error"] = err.Error()
 		writeJSON(w, http.StatusBadGateway, out)
 		return
@@ -63,7 +66,28 @@ func (s *Server) handleMemoraStatus(w http.ResponseWriter, r *http.Request) {
 	if stats, err := s.memora.Stats(ctx); err == nil {
 		out["stats"] = stats
 	}
+	// reachable 只代表旧通道（/api/health）。notebook 面（/api/v2/*）是另一套
+	// 鉴权（service JWT，iss 须与 memora 的 MEMORA_V2_JWT_ISSUER 精确相等），
+	// 只探活旧通道会在 V2 通道全 401 时照样报绿——2026-12-05 实测：status 报
+	// reachable=true，而 notes/search 每次都被拒。这里把 V2 通道的结果如实
+	// 附在响应里；**不改** reachable 与状态码的既有语义（旧通道可用仍算
+	// 200），避免把「笔记同步降级」误报成「memora 整体不可用」。
+	out["v2"] = s.memoraV2Probe(ctx)
 	writeJSON(w, http.StatusOK, out)
+}
+
+// memoraV2Probe 探一次 notebook 面（GET /notes?limit=1），返回给 /api/memora/status：
+// ok=true，或 ok=false + error（+ 401 时的排障提示）。
+func (s *Server) memoraV2Probe(ctx context.Context) map[string]any {
+	if _, err := s.memora.SearchNotes(ctx, memora.NotebookQuery{Limit: 1}); err != nil {
+		v2 := map[string]any{"ok": false, "error": err.Error()}
+		if memora.IsUnauthorized(err) {
+			v2["issuer"] = s.memora.V2Issuer
+			v2["hint"] = "memora rejected the V2 service JWT: POCKET_MEMORA_V2_JWT_ISSUER must equal the memora-side MEMORA_V2_JWT_ISSUER"
+		}
+		return v2
+	}
+	return map[string]any{"ok": true}
 }
 
 func (s *Server) handleMemoraSearch(w http.ResponseWriter, r *http.Request) {

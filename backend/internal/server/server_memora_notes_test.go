@@ -448,3 +448,80 @@ func TestMemoraNoteItemUnconfigured(t *testing.T) {
 		t.Fatalf("未配置应 503，got %d", rr.Code)
 	}
 }
+
+// TestMemoraStatusExposesV2Channel 钉住：/api/memora/status 的 reachable 只代表
+// 旧通道（/api/health），notebook 面（/api/v2/*）被拒时必须在响应里如实暴露
+// （v2.ok=false + 排障提示），而不是整体报绿。2026-12-05 实测：pocketd 发
+// iss=pocketd、memora 只认 iss=memora 时，status 报 reachable=true 而
+// notes/search 每次都 401。
+func TestMemoraStatusExposesV2Channel(t *testing.T) {
+	newSrv := func(healthStatus, v2Status int) *Server {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(healthStatus)
+		})
+		mux.HandleFunc("/api/stats", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(healthStatus)
+		})
+		mux.HandleFunc("/api/v2/notebook/notes", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(v2Status)
+			if v2Status != http.StatusOK {
+				_, _ = io.WriteString(w, `{"error":{"code":"unauthorized","message":"valid bearer service JWT required"}}`)
+			} else {
+				_, _ = io.WriteString(w, `{"items":[],"total":0}`)
+			}
+		})
+		srv := httptest.NewServer(mux)
+		t.Cleanup(srv.Close)
+		return &Server{memora: memora.NewClient(srv.URL, "", "s", "tenant-a", "proj-b", "pocketd", 5*time.Second)}
+	}
+	get := func(s *Server) (int, map[string]any) {
+		rr := httptest.NewRecorder()
+		s.handleMemoraStatus(rr, httptest.NewRequest(http.MethodGet, "/api/memora/status", nil))
+		var out map[string]any
+		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
+			t.Fatalf("响应应可解析: %v", err)
+		}
+		return rr.Code, out
+	}
+
+	// 旧通道 200、V2 通道 401：仍 200 + reachable=true（既有语义不变），但 v2 如实报红。
+	code, out := get(newSrv(http.StatusOK, http.StatusUnauthorized))
+	if code != http.StatusOK || out["reachable"] != true {
+		t.Fatalf("旧通道可用应保持 200/reachable=true，got %d %+v", code, out)
+	}
+	v2, _ := out["v2"].(map[string]any)
+	if v2 == nil || v2["ok"] != false {
+		t.Fatalf("V2 通道被拒应报 v2.ok=false，got %+v", out)
+	}
+	if errText, _ := v2["error"].(string); !strings.Contains(errText, "HTTP 401") {
+		t.Fatalf("v2.error 应带上游状态，got %q", errText)
+	}
+	if v2["issuer"] != "pocketd" {
+		t.Fatalf("v2.issuer 应暴露 pocketd 实际签发的 iss，got %v", v2["issuer"])
+	}
+	if hint, _ := v2["hint"].(string); !strings.Contains(hint, "POCKET_MEMORA_V2_JWT_ISSUER") {
+		t.Fatalf("401 应给 issuer 排障提示，got %q", hint)
+	}
+
+	// 两面都通：v2.ok=true，不带 error/hint。
+	code, out = get(newSrv(http.StatusOK, http.StatusOK))
+	if code != http.StatusOK {
+		t.Fatalf("应 200，got %d", code)
+	}
+	if v2, _ := out["v2"].(map[string]any); v2 == nil || v2["ok"] != true || len(v2) != 1 {
+		t.Fatalf("V2 通道可用应只报 ok=true，got %+v", out["v2"])
+	}
+
+	// 旧通道本身 401（密钥不对）：维持 502/reachable=false，并提示对齐 JWT_SECRET。
+	code, out = get(newSrv(http.StatusUnauthorized, http.StatusOK))
+	if code != http.StatusBadGateway || out["reachable"] != false {
+		t.Fatalf("旧通道 401 应保持 502/reachable=false，got %d %+v", code, out)
+	}
+	if hint, _ := out["hint"].(string); !strings.Contains(hint, "POCKET_MEMORA_JWT_SECRET") {
+		t.Fatalf("旧通道 401 应给密钥排障提示，got %q", hint)
+	}
+	if _, has := out["v2"]; has {
+		t.Fatalf("旧通道不通时不应再探 V2，got %+v", out["v2"])
+	}
+}

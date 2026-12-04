@@ -30,6 +30,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -43,6 +44,27 @@ import (
 
 	"github.com/halfking/pocket-opencode/backend/internal/outbound"
 )
+
+// UpstreamError 是 memora 回非 2xx 时的错误。文案与它取代的 fmt.Errorf 版本
+// 逐字一致（按文本分支/断言的既有调用方不受影响），另外把上游状态码带出来：
+// 调用方要区分「401 鉴权被拒」和「403 项目归属不对」时不必再解析错误文本。
+type UpstreamError struct {
+	Method     string
+	Path       string
+	StatusCode int
+	Body       string
+}
+
+func (e *UpstreamError) Error() string {
+	return fmt.Sprintf("memora: %s %s: HTTP %d: %s", e.Method, e.Path, e.StatusCode, e.Body)
+}
+
+// IsUnauthorized 判断 err 是否为 memora 的 401（旧通道 token 或 V2 service JWT
+// 被拒）。403 不算——那是鉴权已过、项目归属不匹配（project_forbidden）。
+func IsUnauthorized(err error) bool {
+	var ue *UpstreamError
+	return errors.As(err, &ue) && ue.StatusCode == http.StatusUnauthorized
+}
 
 // Result 是 /api/search/hybrid 单条命中（memora HybridSearch 的 scored 行）。
 type Result struct {
@@ -168,7 +190,13 @@ type HTTPClient struct {
 	// V2 面（/api/v2/notebook/*）的 JWT 可调项：对齐 memora
 	// MEMORA_V2_JWT_ISSUER / MEMORA_V2_JWT_AUDIENCE / scope 的校验口径。
 	// 零值由 NewClient 回落默认值（issuer=pocketd / aud=memora-api /
-	// scope=notebook.read notebook.write），日常部署无需配置。
+	// scope=notebook.read notebook.write）。
+	//
+	// ⚠ 默认 issuer 只在 memora **没配** MEMORA_V2_JWT_ISSUER 时才通：memora 的
+	// ServiceJWTVerifier 只要自己配了 issuer 就要求 iss 精确相等（其注释写的
+	// 「开发环境允许任意非空 issuer」并未实现）。memora 侧配成 memora 时这里
+	// 必须显式设 POCKET_MEMORA_V2_JWT_ISSUER=memora，否则 V2 通道一律 401
+	// （2026-12-05 实测：本地与 211 生产都是这个形态）。
 	V2Issuer   string
 	V2Audience string
 	V2Scope    string
@@ -184,7 +212,8 @@ type HTTPClient struct {
 
 // v2 三个 claims 的默认值。audience 与 memora config.MEMORA_V2_JWT_AUDIENCE
 // 的 envDefault 一致；scope 命名对齐 memora 侧 "memory.read memory.write"
-// 的惯例（V2 校验只要求非空，这里给 notebook 面最小语义）。
+// 的惯例（V2 校验只要求非空，这里给 notebook 面最小语义）。issuer 是
+// pocketd 的自述身份，**不是** memora 的默认接受值——见 V2Issuer 字段注释。
 const (
 	defaultV2Issuer   = "pocketd"
 	defaultV2Audience = "memora-api"
@@ -356,7 +385,7 @@ func (c *HTTPClient) doV2(ctx context.Context, method, path string, body any, ou
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
-		return fmt.Errorf("memora: %s %s: HTTP %d: %s", method, path, resp.StatusCode, strings.TrimSpace(string(snippet)))
+		return &UpstreamError{Method: method, Path: path, StatusCode: resp.StatusCode, Body: strings.TrimSpace(string(snippet))}
 	}
 	if out != nil {
 		if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out); err != nil {
@@ -399,7 +428,7 @@ func (c *HTTPClient) do(ctx context.Context, method, path string, body any, out 
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
-		return fmt.Errorf("memora: %s %s: HTTP %d: %s", method, path, resp.StatusCode, strings.TrimSpace(string(snippet)))
+		return &UpstreamError{Method: method, Path: path, StatusCode: resp.StatusCode, Body: strings.TrimSpace(string(snippet))}
 	}
 	if out != nil {
 		if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out); err != nil {

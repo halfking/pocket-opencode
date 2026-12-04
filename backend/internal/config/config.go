@@ -124,7 +124,9 @@ type Config struct {
 	// fail-closed 要求 iss/aud/sub/tenant_id/scope/exp；aud 必须与 memora 的
 	// MEMORA_V2_JWT_AUDIENCE 精确一致。空值由 client 回落默认（pocketd /
 	// memora-api / notebook.read notebook.write），仅 aud 被部署改过时需要配。
-	MemoraV2Issuer   string // POCKET_MEMORA_V2_JWT_ISSUER（默认 pocketd）
+	// ⚠ 例外是 issuer：memora 侧配了 MEMORA_V2_JWT_ISSUER（如 memora）时，
+	// 这里的默认 pocketd 会被 V2 通道一律 401，必须显式配成与 memora 同值。
+	MemoraV2Issuer   string // POCKET_MEMORA_V2_JWT_ISSUER（默认 pocketd；须等于 memora 的 MEMORA_V2_JWT_ISSUER）
 	MemoraV2Audience string // POCKET_MEMORA_V2_JWT_AUDIENCE（默认 memora-api）
 	MemoraV2Scope    string // POCKET_MEMORA_V2_JWT_SCOPE（默认 notebook.read notebook.write）
 	// 邮箱模块
