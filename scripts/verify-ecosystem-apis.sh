@@ -192,7 +192,9 @@ else:
     done, text_out, status = False, "", None
     try:
         u = urllib.parse.urlsplit(BASE)
-        conn = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=60)
+        # ⚠️ 目标是 https 时必须用 HTTPSConnection：HTTPConnection(u.hostname, 443) 会以
+        #    明文 HTTP 打 TLS 端口，nginx 的 301 跳转会被误判为 FAIL（实测踩过）。
+        conn = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.hostname, u.port or (443 if u.scheme == "https" else 80), timeout=60)
         payload = json.dumps({"model": model, "messages": [{"role": "user", "content": "说OK"}]}).encode()
         conn.request("POST", "/api/llm/stream", body=payload, headers={"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"})
         resp = conn.getresponse()
