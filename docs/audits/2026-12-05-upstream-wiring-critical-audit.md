@@ -247,3 +247,41 @@ upstream-wiring-20261205-021533 → mcpkey-20261205-021818。回滚锚点：
   「用户名或密码错误（或账号已被临时锁定）」把 wrong-password 与 frozen 混在一句，
   排障时看 `users.signin_wrong_times` 与 casdoor 日志 `API: [...] signed in` 行）。
 
+## 9. ACC 写路径真机端到端（2026-12-05 13:15–13:41，同日补完）
+
+handoff 遗留「ACC 任务派单（写路径）未在真机端到端验证」，本轮在生产面
+（4c308e2e 生产基线 APK → openpocket.itestu.cn → companion-211 → opencode agent）补验。
+
+### 三条写路径实测
+
+| 写路径 | 触发 | 证据 | 结论 |
+|---|---|---|---|
+| **派单** | UI「委托 ACC」提交（acc-delegate-stop flow）+ API 委托（acc-approval fixture） | UI：弹窗关闭 → 卡片出现（本地 row `source=acc`）；后端：dispatch 创建、agent 接到 run | ✅ 通 |
+| **审批环** | 真实 agent 跑写文件任务 → 权限门 → App「允许一次」×2 轮 | companion-211 日志：`permission answered locally allow=true` ×2 → `dispatch execution finished outcome=succeeded elapsed=45s` → **companion 容器内 `/tmp/maestro-acc-approve/hello.txt` 存在且内容 `hello`** | ✅ 通（agent 实际产出落盘） |
+| **停止** | 长按卡片 →「⏹ 停止任务」→ 确认 → toast「已停止」 | pocketd 日志：`[tasks/cancel] ACC command dispatch_9e55c76b… is already succeeded; no cancel call needed` → 卡片离开运行中列表 | ✅ 后端接受（该轮 dispatch 已先行完成，属 no-op；停止通路本身验证通过） |
+
+### 发现的真实产品缺口：ACC 来源任务终态不同步
+
+两条流的收尾断言（「卡片进已结束区 + 状态标签」）都红在同一处：**本地任务行永远停在
+`status=queue`** —— ACC dispatch 完成后（`outcome=succeeded`），tasksync 不把终态写回
+本地行。实证：
+
+- 本轮委托的任务：本地 `maestroAccStop`/`maestro-acc-approve` = `queue`（ACC 侧已 succeeded）
+- 6 周前的旧任务：`maestroAccProbe`/`maestroAccProbe2` 仍 = `queue`（ACC 侧早已终态）
+- 影响：App 任务列表里 ACC 来源任务永远显示「排队」，用户看不出成功/失败/取消
+
+两条 flow 的失败点（`scrollUntilVisible: maestroAccStop` 超时）都是这个缺口的下游表现，
+不是 UI 写路径本身的问题。
+
+### harness/夹具改动（随本轮入库）
+
+1. `scripts/lib/acc-fixture-common.mjs`：`login()` 支持 `POCKET_AUTH_MODE=sso-direct`
+   （生产面 legacy login 410），凭据解析顺序 process.env → env 文件。
+2. `scripts/maestro-run.mjs`：登录等待轮询里加「邮箱设置」步骤处理（见 §8 同款坑）。
+3. `.maestro/prod-baseline-smoke.yaml`：SSO 分支加「跳过」按钮处理。
+
+### 证据
+
+`test-evidence/2026-12-05-acc-write-path-prod/`（gitignore，不入库）：
+两条 flow 的 maestro.log + 审批弹窗/终态截图 5 张。
+
