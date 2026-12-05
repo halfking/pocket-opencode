@@ -285,3 +285,32 @@ handoff 遗留「ACC 任务派单（写路径）未在真机端到端验证」�
 `test-evidence/2026-12-05-acc-write-path-prod/`（gitignore，不入库）：
 两条 flow 的 maestro.log + 审批弹窗/终态截图 5 张。
 
+
+### §9 补遗（同日晚）：终态不同步根因修复 + 生产复验（44646613 / 52844f15）
+
+live probe 复验发现「本地行永远 queue」的真实结构：**双行叠加**。
+委托行（task-xxx，带绑定）的命令面回填**一直是好的**（15s 内落 completed）；
+卡住的是另外两处：
+
+1. **tasksync 镜像**：runOnce 照 ACC 看板清单 upsert 本地行（id=ACC uuid），
+   而 ACC 对 agent_task/opencode 永远报 phase=queue（6 周旧任务实测同样）。
+2. **/api/tasks 读时合并**：清单处理器把 ACC 原样行直接并进响应。
+
+修复（同一把判据 `ListBoundACCTaskIDs`，acc_task_id 绑定集）：
+- `task/store.go`：+`ListBoundACCTaskIDs`（DISTINCT acc_task_id，含终态行；
+  PG 集成测试 `acc_bound_ids_test.go` 覆盖活动/终态/未绑定三态）。
+- `tasksync/scheduler.go`：镜像前读绑定集，命中的任务跳过 upsert
+  （日志带 skipped 计数）；读不到绑定集退回全量，不冒进。
+- `server/server.go`：GET /api/tasks 的 ACC 合并处同判据过滤；
+  taskStore 为 nil（remote-only）或读错时退回全量。
+
+生产复验（rev=52844f15，蓝绿切换 release-20261205T161917Z）：
+- 部署后 15/15（生产面同口径）；
+- 新委托一单：API 里不再出现 acc-uuid「排队」行（修复前 15s 内必现）；
+- dispatch 跑完（5min，48 artifacts）→ **tasksync 6s 内把本地行
+  active→failed 回填**（`acc-bound task status backfilled: 1 row(s)`）。
+- 本轮 dispatch 的 `outcome=unknown`（executor 未声明 product reference）
+  是 agent 侧另一契约面，与本修复无关，已如实记录。
+
+已提交 origin + codeup：`44646613`（镜像跳过 + store 测试）、
+`52844f15`（读面跳过）。
