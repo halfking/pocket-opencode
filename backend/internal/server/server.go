@@ -811,6 +811,9 @@ func (s *Server) Handler() http.Handler {
 	// 一期新增:登出 / 当前用户 / SSO 入口
 	mux.HandleFunc("/api/auth/logout", s.handleAuthLogout)
 	mux.HandleFunc("/api/auth/me", s.requireAuth(s.handleAuthMe))
+	// 已登录用户更新邮箱（验证码验所有权；handler 早已存在，2026-12-05 补上
+	// 漏挂的路由——此前生产 404，前端邮箱弹窗只能走「跳过」）。
+	mux.HandleFunc("/api/auth/update-email", s.requireAuth(s.handleAuthUpdateEmail))
 	// 服务端确认过的归属（user_id + workspace_id）。客户端恢复会话时用它
 	// 重新确立归属：归属只认服务端签发过的东西。
 	mux.HandleFunc("/api/auth/identity", s.requireAuth(s.handleAuthIdentity))

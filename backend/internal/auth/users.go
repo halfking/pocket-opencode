@@ -117,6 +117,34 @@ func (s *UserStore) VerifyPassword(ctx context.Context, username, password strin
 	return &u, nil
 }
 
+// GetUserByID 按 id 查询用户（不校验密码）。Casdoor-only 部署上用户行是
+// 登录时 shadow 记录/迁移出来的最小行（password_hash 可能为占位），本方法
+// 只服务于「读画像」（如 /api/auth/me 的 email），不做认证用途。
+func (s *UserStore) GetUserByID(ctx context.Context, userID string) (*User, error) {
+	if strings.TrimSpace(userID) == "" {
+		return nil, ErrUserNotFound
+	}
+	var u User
+	var hash string
+	var emailCol *string
+	var verified bool
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, username, password_hash, role, created_at, email, email_verified
+		FROM users WHERE id = $1
+	`, userID).Scan(&u.ID, &u.Username, &hash, &u.Role, &u.CreatedAt, &emailCol, &verified)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrUserNotFound
+		}
+		return nil, fmt.Errorf("failed to get user by id: %w", err)
+	}
+	if emailCol != nil {
+		u.Email = *emailCol
+	}
+	u.EmailVerified = verified
+	return &u, nil
+}
+
 // GetUserByEmail 按 email（大小写不敏感）查询用户。
 func (s *UserStore) GetUserByEmail(ctx context.Context, email string) (*User, error) {
 	emailLower := strings.ToLower(strings.TrimSpace(email))

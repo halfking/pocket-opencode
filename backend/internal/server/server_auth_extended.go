@@ -496,13 +496,32 @@ func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.redclawAdminClient == nil {
-		// legacy 模式：仅返回 JWT claim 推断的最小画像
+		// legacy / Casdoor-only 模式：JWT claim 推导身份 + users 表画像。
+		//
+		// ⚠ 2026-12-05 修（生产 211 实证）：这里原先**硬编码 email=""**——
+		//   Casdoor-only 部署（无 REDCLAW_ADMIN_URL）恒走本分支，于是
+		//   /api/auth/me 的 email 永远为空 ⇒ 前端登录后
+		//   checkAndPromptEmail() 每次都弹「设置邮箱」模态框挡住路由
+		//   （Maestro 冒烟两次红在同一处）。users 表里的 email（登录时
+		//   shadow 记录 / update-email 写入）从来没人读。
+		//   ⇒ 改为读 userStore（行不存在/未配置时回退空画像，与旧行为一致）。
 		uid := s.userIDFromRequest(r)
+		email := ""
+		emailVerified := false
+		if s.userStore != nil {
+			if u, err := s.userStore.GetUserByID(r.Context(), uid); err == nil && u != nil {
+				email = u.Email
+				emailVerified = u.EmailVerified
+			}
+			// ErrUserNotFound（Casdoor 用户尚无本地行）⇒ 保持空 email，
+			// 弹窗流程本身就是补这个缺口的入口。
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"id":    uid,
-			"name":  uid,
-			"role":  "user",
-			"email": "",
+			"id":             uid,
+			"name":           uid,
+			"role":           "user",
+			"email":          email,
+			"email_verified": emailVerified,
 		})
 		return
 	}
