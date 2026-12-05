@@ -1664,8 +1664,24 @@ func (s *Server) handleTasks(w http.ResponseWriter, r *http.Request) {
 				log.Printf("[mcp] fetch ACC tasks failed: %v", err)
 				// 不阻断其他源
 			} else {
+				// ★ 2026-12-05：跳过「pocket 已委托」的 ACC 任务。
+				// 实测（同日 live probe）：委托派单在 ACC 看板上永远
+				// phase=queue（ACC 侧状态机不搬 agent_task 卡片），而本地
+				// 委托行的状态由命令面回填（15s 内落 completed）。这里
+				// 不跳过的话，App 会同时看到两行同名任务——一行「排队」
+				// （ACC 原样）、一行真终态（本地）——状态互相矛盾。
+				// 与 tasksync 的镜像跳过同判据（ListBoundACCTaskIDs）。
+				var bound map[string]struct{}
+				if s.taskStore != nil {
+					if bound, err = s.taskStore.ListBoundACCTaskIDs(r.Context()); err != nil {
+						bound = nil // 读不到绑定集 ⇒ 退回全量（与 tasksync 同语义）
+					}
+				}
 				now := time.Now().Unix()
 				for _, p := range parsed {
+					if _, isBound := bound[p.ID]; isBound {
+						continue
+					}
 					allTasks = append(allTasks, task.Task{
 						ID:           p.ID,
 						Title:        p.Title,
