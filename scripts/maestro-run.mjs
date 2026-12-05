@@ -2124,9 +2124,28 @@ if (process.env.POCKET_SKIP_CDP_LOGIN !== '1') {
     await sleep(2500)
   }
   // 等它真的离开登录页。点完立刻读会读到还没跳转的旧 hash。
+  //
+  // ★ 2026-12-05：生产账号（Casdoor 直连）登录后可能落一个「邮箱设置」步骤
+  //   （hash 仍标 #/login，屏上有「跳过」按钮，console 打
+  //   「[LoginView] 用户跳过邮箱设置」）。它**先于** #/ai 出现 ⇒ 原逻辑
+  //   30s 内只见 hash 停在 /login ⇒ 误报登录失败（实测 13:09 那轮：
+  //   pocketd 已签发 token、App 已 WebSocket connected，只是卡在这步）。
+  //   ⇒ 轮询里见「跳过」按钮就点（幂等：点过之后按钮消失）。
   let landed = '(超时)'
   for (let i = 0; i < 30; i++) {
     await sleep(1000)
+    // 邮箱设置步骤：出现「跳过」按钮就点掉（创建主密码弹窗不在此步，无冲突）
+    if (i % 3 === 0) {
+      const skipped = await cdpEval(`(function(){
+        try {
+          var b = Array.from(document.querySelectorAll('button'))
+                   .filter(function(x){ return /^跳过$/.test((x.textContent||'').trim()) })[0]
+          if (!b || b.disabled) return 'no'
+          b.click(); return 'clicked'
+        } catch (e) { return 'err:' + String(e).slice(0,80) }
+      })()`)
+      if (skipped === 'clicked') console.log('[preflight] 邮箱设置步骤：已点「跳过」')
+    }
     const h = await cdpEval('location.hash')
     if (!/#\/login/.test(String(h || ''))) { landed = String(h); break }
   }

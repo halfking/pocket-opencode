@@ -43,8 +43,15 @@ appId: com.kaixuan.opencode.pocket
       # 不点按钮（软键盘弹出时按钮坐标漂），直接 Enter 提交
       - pressKey: Enter
       - extendedWaitUntil:
-          visible: ".*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*创建主密码.*|.*更新密码.*|.*保存密码.*|.*不保存.*|.*登录失败.*|.*密码.*"
+          visible: ".*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*创建主密码.*|.*更新密码.*|.*保存密码.*|.*不保存.*|.*登录失败.*|.*密码.*|.*跳过.*"
           timeout: 60000
+      # ★ 2026-12-05：生产账号登录后可能落「邮箱设置」步骤（有「跳过」按钮），
+      #   先点掉再继续（幂等：点过之后按钮消失）
+      - runFlow:
+          when:
+            visible: "^跳过$"
+          commands:
+            - tapOn: "^跳过$"
       - runFlow:
           when:
             visible: ".*更新密码.*|.*保存密码.*|.*不保存.*"

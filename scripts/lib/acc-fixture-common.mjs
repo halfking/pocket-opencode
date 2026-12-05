@@ -54,14 +54,27 @@ export function makeApi(base = DEFAULT_BASE) {
     return { status: res.status, body: parsed }
   }
   async function login(env = loadEnv()) {
-    const r = await api('POST', '/api/auth/login', {
-      username: env.POCKET_AUTH_USER || 'admin',
-      password: env.POCKET_AUTH_PASS || '',
-    })
+    // ★ 2026-12-05：生产面（openpocket.itestu.cn）本地凭据面已退役（legacy
+    //   /api/auth/login → 410），登录走 App 同款 SSO 直连（Casdoor 代办，
+    //   /api/auth/sso/direct-login）。POCKET_AUTH_MODE=sso-direct 时切换。
+    // 凭据解析（两者都先 process.env 再 env 文件，进程内 env 优先级最高）：
+    //   POCKET_FIXTURE_USER / POCKET_FIXTURE_PASS —— 显式注入（生产冒烟用）
+    //   POCKET_AUTH_USER   / POCKET_AUTH_PASS     —— verify 脚本同名口径
+    const mode = (process.env.POCKET_AUTH_MODE || '').trim().toLowerCase()
+    const user = process.env.POCKET_FIXTURE_USER
+      || process.env.POCKET_AUTH_USER
+      || env.POCKET_AUTH_USER
+      || 'admin'
+    const pass = process.env.POCKET_FIXTURE_PASS
+      || process.env.POCKET_AUTH_PASS
+      || env.POCKET_AUTH_PASS
+      || ''
+    const path = mode === 'sso-direct' ? '/api/auth/sso/direct-login' : '/api/auth/login'
+    const r = await api('POST', path, { username: user, password: pass })
     if (r.status !== 200 || !r.body || !r.body.token) {
-      throw new Error(`登录失败 ${r.status}：${JSON.stringify(r.body).slice(0, 200)}`)
+      throw new Error(`登录失败 ${r.status}（${path}）：${JSON.stringify(r.body).slice(0, 200)}`)
     }
-    token = r.body.token
+    token = r.body.token || (r.body.data && r.body.data.token) || ''
     return token
   }
   return { api, login, get token() { return token } }
