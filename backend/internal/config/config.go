@@ -108,6 +108,10 @@ type Config struct {
 	// AI/STT 后端
 	GroqAPIKey                string // POCKET_GROQ_API_KEY：云端 Whisper Large v3 Turbo 兜底
 	KxMemoryBaseURL           string // POCKET_KXMEMORY_BASE_URL：kxmemory FastAPI（笔记/分类/SSOT/总结）
+	KxMemoryJWTSecret         string // POCKET_KXMEMORY_JWT_SECRET：kxmemory-go 侧 JWT_SECRET（HS256 服务身份）。
+	//   2026-12-05 生产 211 实证：kxmemory-go 与 memora 同容器同密钥（=POCKET_MEMORA_JWT_SECRET），
+	//   而本 client 原先固定用 POCKET_JWT_SECRET 签发 ⇒ 401 invalid token（邮件分类全失败）。
+	//   空 = 回落 POCKET_JWT_SECRET（兼容既有部署与本地栈）。
 	KxMemoryNoteClassifyPath  string // POCKET_KXMEMORY_NOTE_CLASSIFY_PATH（默认 /v1/notes/classify）
 	KxMemoryEmailClassifyPath string // POCKET_KXMEMORY_EMAIL_CLASSIFY_PATH（默认 /v1/emails/classify）
 	KxMemoryDailySummaryPath  string // POCKET_KXMEMORY_DAILY_SUMMARY_PATH（默认 /v1/emails/daily-summary）
@@ -425,6 +429,7 @@ func Load() Config {
 		PostgresSchema:              pgSchema,
 		GroqAPIKey:                  getEnv("POCKET_GROQ_API_KEY", ""),
 		KxMemoryBaseURL:             getEnv("POCKET_KXMEMORY_BASE_URL", ""),
+		KxMemoryJWTSecret:           getEnv("POCKET_KXMEMORY_JWT_SECRET", ""),
 		MemoraBaseURL:               getEnv("POCKET_MEMORA_BASE_URL", ""),
 		MemoraAPIKey:                getEnv("POCKET_MEMORA_API_KEY", ""),
 		MemoraJWTSecret:             getEnv("POCKET_MEMORA_JWT_SECRET", ""),

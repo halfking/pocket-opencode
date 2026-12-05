@@ -493,9 +493,20 @@ func main() {
 
 	// ---- 后端集成: kxmemory AI 编排服务（分类/SSOT/总结）----
 	// 提前到这里构造，因为 email scheduler 也要用它（DailySummary）。
+	//
+	// ⚠ 签发密钥（2026-12-05 生产 211 实证）：kxmemory-go 校验的是它自己的
+	//   JWT_SECRET（生产上 = POCKET_MEMORA_JWT_SECRET，与 memora 同容器同钥），
+	//   原先固定用 POCKET_JWT_SECRET 签发 ⇒ 邮件分类 401 invalid token 全军覆没。
+	//   POCKET_KXMEMORY_JWT_SECRET 显式给出时优先；空 = 回落 POCKET_JWT_SECRET
+	//   （兼容本地栈 / 两者同值的部署，行为与旧版一致）。
 	var kxmem kxmemory.Client
 	if cfg.KxMemoryBaseURL != "" {
-		kxmem = kxmemory.NewClientWithPaths(cfg.KxMemoryBaseURL, cfg.JWTSecret, kxmemory.DefaultRetryConfig, kxmemory.Paths{
+		kxmemSecret := cfg.JWTSecret
+		if cfg.KxMemoryJWTSecret != "" {
+			kxmemSecret = cfg.KxMemoryJWTSecret
+			log.Printf("kxmemory JWT: using POCKET_KXMEMORY_JWT_SECRET (len=%d) instead of POCKET_JWT_SECRET", len(kxmemSecret))
+		}
+		kxmem = kxmemory.NewClientWithPaths(cfg.KxMemoryBaseURL, kxmemSecret, kxmemory.DefaultRetryConfig, kxmemory.Paths{
 			NoteClassify:  cfg.KxMemoryNoteClassifyPath,
 			EmailClassify: cfg.KxMemoryEmailClassifyPath,
 			DailySummary:  cfg.KxMemoryDailySummaryPath,
