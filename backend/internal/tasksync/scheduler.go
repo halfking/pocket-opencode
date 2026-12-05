@@ -145,7 +145,34 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 
 	now := time.Now()
 	saved := 0
+	// ★ 2026-12-05：跳过「pocket 已委托」的 ACC 任务，不再镜像成第二行。
+	//
+	// 实测（生产，同日 live probe）：委托一次派单后本地会出现**两行**——
+	//   · task-xxx（委托处理自己建的行，带 acc 绑定，状态由命令面回填，
+	//     实测 15s 内落 completed）；
+	//   · <acc-uuid>（本循环照 ACC 看板清单镜像的行，id=ACC 的 uuid）。
+	// 而 ACC 的看板清单对 agent_task/opencode **永远报 phase=queue**（实测
+	// 6 周前的旧任务仍是 queue，dispatch 早已 succeeded）⇒ 镜像行永远停在
+	// 「排队」，App 里与委托行同名并列、状态失真（本日两条真机 flow 的收尾
+	// 断言都红在这里）。
+	// ⇒ 绑定集（acc_task_id ↔ 本地行）里的任务不再镜像：委托行是它在本地
+	//   的权威表示。委托行被删除后绑定随之消失，镜像恢复——历史不丢。
+	bound, err := s.taskStore.ListBoundACCTaskIDs(ctx)
+	if err != nil {
+		// 读不到绑定集 ⇒ 不冒进：退回旧行为（全量镜像）。镜像行失真的代价
+		// 远小于「ACC 任务在本地凭空消失」。
+		if time.Since(s.lastErrLog) > time.Minute {
+			log.Printf("[tasksync] list bound acc task ids failed (mirror falls back to full): %v", err)
+			s.lastErrLog = time.Now()
+		}
+		bound = nil
+	}
+	skippedBound := 0
 	for _, p := range parsed {
+		if _, isBound := bound[p.ID]; isBound {
+			skippedBound++
+			continue
+		}
 		t := task.Task{
 			ID:        p.ID,
 			Title:     p.Title,
@@ -172,7 +199,7 @@ func (s *Scheduler) runOnce(ctx context.Context) {
 		}
 		saved++
 	}
-	log.Printf("[tasksync] synced %d ACC tasks", len(parsed))
+	log.Printf("[tasksync] synced %d ACC tasks (skipped %d pocket-bound)", len(parsed), skippedBound)
 	recordAudit("", systemTenantID(), "tasksync.sync", "acc_task:batch",
 		AuditFields{Success: true, Detail: countDetail(len(parsed), saved)})
 

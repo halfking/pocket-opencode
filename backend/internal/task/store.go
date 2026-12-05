@@ -547,6 +547,38 @@ func (s *Store) ListACCBoundActiveTasks(ctx context.Context) ([]Task, error) {
 		LIMIT 200`)
 }
 
+// ListBoundACCTaskIDs returns every ACC task id that some local row is bound
+// to (acc_task_id set by SetACCBinding), regardless of the row's status.
+//
+// ★ Why it exists (measured 2026-12-05): the tasksync kanban mirror upserts
+// every ACC task into the local store under the ACC's own uuid. A delegated
+// task is BOTH a local row (task-xxx, dispatch-bound, status backfills) AND
+// an ACC kanban row (phase=queue forever — ACC's kanban never moves
+// agent_task items). Without this set the mirror creates a SECOND local row
+// that is stuck at 「排队」 forever, duplicating the delegated card and
+// lying about its state. The sync skips mirroring any ACC task that a local
+// row is bound to: the bound row is the authoritative local representation.
+func (s *Store) ListBoundACCTaskIDs(ctx context.Context) (map[string]struct{}, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT DISTINCT acc_task_id FROM tasks
+		WHERE acc_task_id IS NOT NULL AND acc_task_id <> ''`)
+	if err != nil {
+		return nil, fmt.Errorf("list bound acc task ids: %w", err)
+	}
+	defer rows.Close()
+	out := make(map[string]struct{})
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan bound acc task id: %w", err)
+		}
+		if id = strings.TrimSpace(id); id != "" {
+			out[id] = struct{}{}
+		}
+	}
+	return out, rows.Err()
+}
+
 // ListTasksByOrigin returns the tasks of one workspace that carry the given
 // provenance pair (origin_kind, origin_ref).
 //
