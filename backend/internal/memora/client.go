@@ -124,7 +124,10 @@ type NotebookNote struct {
 	CreatedAt      string   `json:"created_at"`
 	UpdatedAt      string   `json:"updated_at"`
 	Etag           string   `json:"etag"`
-	Removed        bool     `json:"removed"`
+	// Removed 对齐真实 memora noteViewBody：`[]string`（保存时清洗损失摘要，
+	// 读取路径为 null）——**不是 bool**（2026-12-22 生产实测：响应是数组，
+	// 按 bool 解码会让所有创建/更新响应直接失败）。
+	Removed []string `json:"removed"`
 }
 
 // NotebookListResponse 是 GET /notes 的 {items,total}。
@@ -159,12 +162,12 @@ type PushNoteRequest struct {
 
 // PushNoteResponse 是创建（201）/更新（200）响应的薄投影。
 type PushNoteResponse struct {
-	ID       string `json:"id"`
-	KBID     string `json:"kb_id"`
-	Title    string `json:"title"`
-	Revision int    `json:"revision"`
-	Etag     string `json:"etag"`
-	Removed  bool   `json:"removed"`
+	ID       string   `json:"id"`
+	KBID     string   `json:"kb_id"`
+	Title    string   `json:"title"`
+	Revision int      `json:"revision"`
+	Etag     string   `json:"etag"`
+	Removed  []string `json:"removed"` // 真实 memora 是 []string|null，不是 bool
 }
 
 // Client 是 memora 客户端抽象，便于 httptest 注入。

@@ -92,7 +92,7 @@ func newFakeNotebook(t *testing.T) (*httptest.Server, *notebookRecorder) {
 		case http.MethodPost:
 			_ = json.NewDecoder(r.Body).Decode(&rec.saveBody)
 			w.WriteHeader(rec.createStatus)
-			_, _ = w.Write([]byte(`{"id":"nb_new","kb_id":"kb_a","title":"t","lifecycle":"active","revision":1,"html":"<p>t</p>","plain_text":"t","tags":[],"change_reason":"sync:openpocket","created_at":"2026-11-13T01:02:03Z","updated_at":"2026-11-13T01:02:03Z","removed":false,"etag":"1"}`))
+			_, _ = w.Write([]byte(`{"id":"nb_new","kb_id":"kb_a","title":"t","lifecycle":"active","revision":1,"html":"<p>t</p>","plain_text":"t","tags":[],"change_reason":"sync:openpocket","created_at":"2026-11-13T01:02:03Z","updated_at":"2026-11-13T01:02:03Z","removed":[],"etag":"1"}`))
 		default:
 			w.WriteHeader(http.StatusMethodNotAllowed)
 		}
@@ -104,11 +104,11 @@ func newFakeNotebook(t *testing.T) (*httptest.Server, *notebookRecorder) {
 		switch r.Method {
 		case http.MethodGet:
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"id":"nb_1","kb_id":"kb_a","title":"购物清单","lifecycle":"active","revision":3,"html":"<p>清单</p>","plain_text":"清单","tags":["openpocket"],"change_reason":"sync:openpocket","created_at":"2026-11-13T01:02:03Z","updated_at":"2026-11-13T04:05:06Z","removed":false,"etag":"3"}`))
+			_, _ = w.Write([]byte(`{"id":"nb_1","kb_id":"kb_a","title":"购物清单","lifecycle":"active","revision":3,"html":"<p>清单</p>","plain_text":"清单","tags":["openpocket"],"change_reason":"sync:openpocket","created_at":"2026-11-13T01:02:03Z","updated_at":"2026-11-13T04:05:06Z","removed":[],"etag":"3"}`))
 		case http.MethodPut:
 			_ = json.NewDecoder(r.Body).Decode(&rec.saveBody)
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"id":"nb_1","kb_id":"kb_a","title":"购物清单","lifecycle":"active","revision":4,"html":"<p>新</p>","plain_text":"新","tags":[],"change_reason":"sync:openpocket","created_at":"2026-11-13T01:02:03Z","updated_at":"2026-11-13T09:09:09Z","removed":false,"etag":"4"}`))
+			_, _ = w.Write([]byte(`{"id":"nb_1","kb_id":"kb_a","title":"购物清单","lifecycle":"active","revision":4,"html":"<p>新</p>","plain_text":"新","tags":[],"change_reason":"sync:openpocket","created_at":"2026-11-13T01:02:03Z","updated_at":"2026-11-13T09:09:09Z","removed":[],"etag":"4"}`))
 		default:
 			w.WriteHeader(http.StatusMethodNotAllowed)
 		}
@@ -305,7 +305,7 @@ func TestNotebookListAndDetailContract(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}
-	if detail.ID != "nb_1" || detail.Revision != 3 || detail.Etag != "3" || detail.Removed ||
+	if detail.ID != "nb_1" || detail.Revision != 3 || detail.Etag != "3" || len(detail.Removed) != 0 ||
 		detail.HTML != "<p>清单</p>" || detail.PlainText != "清单" {
 		t.Fatalf("detail 形状不符: %+v", detail)
 	}
@@ -330,7 +330,7 @@ func TestNotebookPushAndUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("push: %v", err)
 	}
-	if created.ID != "nb_new" || created.Revision != 1 || created.Etag != "1" || created.Removed {
+	if created.ID != "nb_new" || created.Revision != 1 || created.Etag != "1" || len(created.Removed) != 0 {
 		t.Fatalf("create 响应不符: %+v", created)
 	}
 	if rec.saveBody["title"] != "会议纪要" || rec.saveBody["html"] != "<p>正文</p>" ||

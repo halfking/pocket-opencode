@@ -96,7 +96,7 @@ type fakeNBNote struct {
 	Tags           []string `json:"tags"`
 	CreatedAt      string   `json:"created_at"`
 	UpdatedAt      string   `json:"updated_at"`
-	Removed        bool     `json:"removed"`
+	Removed        []string `json:"removed"`
 }
 
 // fakeValidScopeToken 对齐 memora internal/notebook/store.go validScopeToken。
@@ -273,7 +273,7 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 			fk.revisions[id] = []fakeNBNote{snap}
 			w.WriteHeader(http.StatusCreated)
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"id": id, "title": body.Title, "revision": 1, "etag": "1", "removed": false,
+				"id": id, "title": body.Title, "revision": 1, "etag": "1", "removed": []string{},
 			})
 		default:
 			w.WriteHeader(http.StatusMethodNotAllowed)
@@ -339,7 +339,7 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 				w.WriteHeader(http.StatusCreated)
 				_ = json.NewEncoder(w).Encode(map[string]any{
 					"id": n.ID, "title": n.Title, "revision": n.CurrentVersion,
-					"etag": strconv.Itoa(n.CurrentVersion), "restored_from": body.TargetRevision, "removed": false,
+					"etag": strconv.Itoa(n.CurrentVersion), "restored_from": body.TargetRevision, "removed": []string{},
 				})
 				return
 			default:
@@ -402,7 +402,7 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id": n.ID, "title": n.Title, "revision": n.CurrentVersion,
-				"etag": strconv.Itoa(n.CurrentVersion), "removed": false,
+				"etag": strconv.Itoa(n.CurrentVersion), "removed": []string{},
 			})
 		default:
 			w.WriteHeader(http.StatusMethodNotAllowed)
@@ -687,7 +687,7 @@ func TestMemoraSyncSourceUpdatedAtRFC3339(t *testing.T) {
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		got, _ = body["source_updated_at"].(string)
 		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"id":"nb_z","revision":1,"etag":"1","removed":false}`))
+		_, _ = w.Write([]byte(`{"id":"nb_z","revision":1,"etag":"1","removed":[]}`))
 	})
 	upstream := httptest.NewServer(mux)
 	t.Cleanup(upstream.Close)

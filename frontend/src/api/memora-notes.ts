@@ -41,7 +41,7 @@ export interface MemoraNoteDetail extends MemoraNoteItem {
   plain_text?: string
   change_reason?: string
   etag?: string
-  removed?: boolean
+  removed?: string[]
   /** 请求带 revision 时为 true（正在看历史版本快照）。 */
   historical?: boolean
   requested_revision?: number
