@@ -69,19 +69,27 @@ func TestMemoraNotebookRoutesRequireAuth(t *testing.T) {
 // 笔记，支持 tag 过滤、If-Match CAS（不匹配回 412 version_conflict），形状
 // 逐字段对齐 memora internal/notebook/handler.go。
 type fakeNotebook struct {
-	mu      sync.Mutex
-	next    int
-	notes   map[string]*fakeNBNote
-	listQ   url.Values
-	putBody map[string]any
+	mu           sync.Mutex
+	next         int
+	notes        map[string]*fakeNBNote
+	revisions    map[string][]fakeNBNote
+	listQ        url.Values
+	putBody      map[string]any
+	projects     map[string]bool
+	projectPosts int
+	lastProject  string
+	notebooks    []map[string]any
+	memories     []map[string]any
 }
 
 type fakeNBNote struct {
+	ProjectID      string   `json:"-"`
 	ID             string   `json:"id"`
 	KBID           string   `json:"kb_id"`
 	Title          string   `json:"title"`
 	Lifecycle      string   `json:"lifecycle"`
 	CurrentVersion int      `json:"current_version"`
+	Revision       int      `json:"revision,omitempty"`
 	HTML           string   `json:"html"`
 	PlainText      string   `json:"plain_text"`
 	Tags           []string `json:"tags"`
@@ -90,29 +98,105 @@ type fakeNBNote struct {
 	Removed        bool     `json:"removed"`
 }
 
-// fakeNotebookUpstream 起服务。
+// newFakeNotebookUpstream 起服务。
 func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 	t.Helper()
-	fk := &fakeNotebook{notes: map[string]*fakeNBNote{}}
+	fk := &fakeNotebook{
+		notes:     map[string]*fakeNBNote{},
+		revisions: map[string][]fakeNBNote{},
+		projects:  map[string]bool{},
+		notebooks: []map[string]any{},
+		memories:  []map[string]any{},
+	}
 	mux := http.NewServeMux()
+	// POST /api/projects（legacy 通道）：EnsureProject 用；已存在回 409。
+	mux.HandleFunc("/api/projects", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		var body struct {
+			ProjectID string `json:"project_id"`
+			Name      string `json:"name"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		fk.mu.Lock()
+		defer fk.mu.Unlock()
+		fk.projectPosts++
+		if fk.projects[body.ProjectID] {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`{"error":"project already exists"}`))
+			return
+		}
+		fk.projects[body.ProjectID] = true
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"project":{"project_id":"` + body.ProjectID + `"}}`))
+	})
+	mux.HandleFunc("/api/v2/notebook/notebooks", func(w http.ResponseWriter, r *http.Request) {
+		fk.mu.Lock()
+		defer fk.mu.Unlock()
+		fk.lastProject = r.Header.Get("X-Project-Id")
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]any{"items": fk.notebooks, "total": len(fk.notebooks)})
+	})
 	mux.HandleFunc("/api/v2/notebook/notes", func(w http.ResponseWriter, r *http.Request) {
 		fk.mu.Lock()
 		defer fk.mu.Unlock()
+		fk.lastProject = r.Header.Get("X-Project-Id")
 		switch r.Method {
 		case http.MethodGet:
 			fk.listQ = r.URL.Query()
 			tag := r.URL.Query().Get("tag")
+			kbID := r.URL.Query().Get("kb_id")
+			life := r.URL.Query().Get("lifecycle")
+			qtext := strings.ToLower(r.URL.Query().Get("q"))
+			project := r.Header.Get("X-Project-Id")
 			items := []fakeNBNote{}
 			for _, n := range fk.notes {
+				if n.ProjectID != project {
+					continue
+				}
 				if tag != "" && !fakeHasTag(n.Tags, tag) {
+					continue
+				}
+				if kbID != "" && n.KBID != kbID {
+					continue
+				}
+				switch life {
+				case "":
+					if n.Lifecycle != "active" {
+						continue
+					}
+				case "all":
+				default:
+					if n.Lifecycle != life {
+						continue
+					}
+				}
+				if qtext != "" && !strings.Contains(strings.ToLower(n.Title+" "+n.PlainText), qtext) {
 					continue
 				}
 				items = append(items, *n)
 			}
+			total := len(items)
+			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+			if page > 1 && limit > 0 {
+				off := (page - 1) * limit
+				if off >= len(items) {
+					items = []fakeNBNote{}
+				} else {
+					items = items[off:]
+				}
+			}
+			if limit > 0 && len(items) > limit {
+				items = items[:limit]
+			}
 			w.WriteHeader(http.StatusOK)
-			_ = json.NewEncoder(w).Encode(map[string]any{"items": items, "total": len(items)})
+			_ = json.NewEncoder(w).Encode(map[string]any{"items": items, "total": total})
 		case http.MethodPost:
 			var body struct {
+				KBID         string   `json:"kb_id"`
 				Title        string   `json:"title"`
 				HTML         string   `json:"html"`
 				Tags         []string `json:"tags"`
@@ -122,12 +206,16 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 			fk.next++
 			id := "nb_" + strconv.Itoa(fk.next)
 			now := time.Now().UTC().Format(time.RFC3339)
-			fk.notes[id] = &fakeNBNote{
-				ID: id, Title: body.Title, HTML: body.HTML, Tags: body.Tags,
-				Lifecycle: "active", CurrentVersion: 1,
+			n := &fakeNBNote{
+				ProjectID: r.Header.Get("X-Project-Id"),
+				ID:        id, KBID: body.KBID, Title: body.Title, HTML: body.HTML, Tags: body.Tags,
+				Lifecycle: "active", CurrentVersion: 1, Revision: 1,
 				PlainText: fakeStripTags(body.HTML),
 				CreatedAt: now, UpdatedAt: now,
 			}
+			fk.notes[id] = n
+			snap := *n
+			fk.revisions[id] = []fakeNBNote{snap}
 			w.WriteHeader(http.StatusCreated)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id": id, "title": body.Title, "revision": 1, "etag": "1", "removed": false,
@@ -139,17 +227,87 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 	mux.HandleFunc("/api/v2/notebook/notes/", func(w http.ResponseWriter, r *http.Request) {
 		fk.mu.Lock()
 		defer fk.mu.Unlock()
-		id := strings.TrimPrefix(r.URL.Path, "/api/v2/notebook/notes/")
+		fk.lastProject = r.Header.Get("X-Project-Id")
+		rest := strings.TrimPrefix(r.URL.Path, "/api/v2/notebook/notes/")
+		segs := strings.Split(rest, "/")
+		id := segs[0]
 		n, ok := fk.notes[id]
-		if !ok {
+		if !ok || n.ProjectID != r.Header.Get("X-Project-Id") {
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write([]byte(`{"error":"note not found"}`))
 			return
 		}
+		if len(segs) > 1 {
+			switch segs[1] {
+			case "history":
+				if r.Method != http.MethodGet {
+					w.WriteHeader(http.StatusMethodNotAllowed)
+					return
+				}
+				revs := fk.revisions[id]
+				out := make([]map[string]any, 0, len(revs))
+				for i := len(revs) - 1; i >= 0; i-- {
+					out = append(out, map[string]any{
+						"revision": i + 1, "change_type": "update", "changed_by": "pocketd",
+						"changed_at": revs[i].UpdatedAt, "change_reason": "sync:openpocket", "title": revs[i].Title,
+					})
+				}
+				w.WriteHeader(http.StatusOK)
+				_ = json.NewEncoder(w).Encode(map[string]any{"items": out, "total": len(out)})
+				return
+			case "restore":
+				if r.Method != http.MethodPost {
+					w.WriteHeader(http.StatusMethodNotAllowed)
+					return
+				}
+				var body struct {
+					TargetRevision int `json:"target_revision"`
+					BaseVersion    int `json:"base_version"`
+				}
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				if body.BaseVersion > 0 && body.BaseVersion != n.CurrentVersion {
+					w.WriteHeader(http.StatusPreconditionFailed)
+					_, _ = w.Write([]byte(`{"error":"version_conflict"}`))
+					return
+				}
+				revs := fk.revisions[id]
+				if body.TargetRevision <= 0 || body.TargetRevision > len(revs) {
+					w.WriteHeader(http.StatusNotFound)
+					_, _ = w.Write([]byte(`{"error":"revision not found"}`))
+					return
+				}
+				snap := revs[body.TargetRevision-1]
+				n.Title, n.HTML, n.PlainText, n.Tags = snap.Title, snap.HTML, snap.PlainText, snap.Tags
+				n.CurrentVersion++
+				n.Revision = n.CurrentVersion
+				fk.revisions[id] = append(fk.revisions[id], *n)
+				w.WriteHeader(http.StatusCreated)
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"id": n.ID, "title": n.Title, "revision": n.CurrentVersion,
+					"etag": strconv.Itoa(n.CurrentVersion), "restored_from": body.TargetRevision, "removed": false,
+				})
+				return
+			default:
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+		}
 		switch r.Method {
 		case http.MethodGet:
+			out := *n
+			if rawRev := r.URL.Query().Get("revision"); rawRev != "" {
+				rev, _ := strconv.Atoi(rawRev)
+				revs := fk.revisions[id]
+				if rev <= 0 || rev > len(revs) {
+					w.WriteHeader(http.StatusNotFound)
+					_, _ = w.Write([]byte(`{"error":"revision not found"}`))
+					return
+				}
+				out = revs[rev-1]
+				out.Revision = rev
+			}
 			w.WriteHeader(http.StatusOK)
-			_ = json.NewEncoder(w).Encode(n)
+			_ = json.NewEncoder(w).Encode(out)
 		case http.MethodPut:
 			if r.Header.Get("If-Match") != strconv.Itoa(n.CurrentVersion) {
 				w.WriteHeader(http.StatusPreconditionFailed)
@@ -162,9 +320,13 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			fk.putBody = body
 			n.CurrentVersion++
+			n.Revision = n.CurrentVersion
 			if v, ok := body["html"].(string); ok {
 				n.HTML = v
 				n.PlainText = fakeStripTags(v)
+			}
+			if v, ok := body["title"].(string); ok {
+				n.Title = v
 			}
 			if v, ok := body["tags"].([]any); ok {
 				n.Tags = nil
@@ -174,6 +336,8 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 					}
 				}
 			}
+			n.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+			fk.revisions[id] = append(fk.revisions[id], *n)
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id": n.ID, "title": n.Title, "revision": n.CurrentVersion,
@@ -182,6 +346,74 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 		default:
 			w.WriteHeader(http.StatusMethodNotAllowed)
 		}
+	})
+	mux.HandleFunc("/api/memories", func(w http.ResponseWriter, r *http.Request) {
+		fk.mu.Lock()
+		defer fk.mu.Unlock()
+		fk.lastProject = r.Header.Get("X-Project-Id")
+		project := r.Header.Get("X-Project-Id")
+		items := []map[string]any{}
+		for _, m := range fk.memories {
+			if m["project_id"] == project {
+				items = append(items, m)
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"scope": "project", "project_id": r.Header.Get("X-Project-Id"),
+			"limit": 50, "total": len(items), "memories": items, "has_more": false,
+		})
+	})
+	mux.HandleFunc("/api/add", func(w http.ResponseWriter, r *http.Request) {
+		fk.mu.Lock()
+		defer fk.mu.Unlock()
+		fk.lastProject = r.Header.Get("X-Project-Id")
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		fk.next++
+		content, _ := body["content"].(string)
+		tags, _ := body["tags"].([]any)
+		tagList := []string{}
+		for _, t := range tags {
+			if s, ok := t.(string); ok {
+				tagList = append(tagList, s)
+			}
+		}
+		meta, _ := body["metadata"].(map[string]any)
+		fk.memories = append(fk.memories, map[string]any{
+			"id": "mem_" + strconv.Itoa(fk.next), "content": content, "tags": tagList,
+			"metadata": meta, "layer": "L1", "project_id": r.Header.Get("X-Project-Id"),
+			"user_id": "pocketd", "created_at": time.Now().UTC().Format(time.RFC3339),
+		})
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "mem_" + strconv.Itoa(fk.next), "content": content})
+	})
+	mux.HandleFunc("/api/search/hybrid", func(w http.ResponseWriter, r *http.Request) {
+		fk.mu.Lock()
+		defer fk.mu.Unlock()
+		fk.lastProject = r.Header.Get("X-Project-Id")
+		var body struct {
+			Query string   `json:"query"`
+			TopK  int      `json:"top_k"`
+			Tags  []string `json:"tags"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		project := r.Header.Get("X-Project-Id")
+		results := []map[string]any{}
+		for _, m := range fk.memories {
+			if m["project_id"] != project {
+				continue
+			}
+			content, _ := m["content"].(string)
+			if body.Query != "" && !strings.Contains(strings.ToLower(content), strings.ToLower(body.Query)) {
+				continue
+			}
+			results = append(results, map[string]any{
+				"id": m["id"], "memory": content, "score": 0.9, "final_score": 0.9,
+			})
+		}
+		w.WriteHeader(http.StatusOK)
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "results": results, "strategy": "bm25_rrf_mmr", "total": len(results)})
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -223,7 +455,7 @@ func TestMemoraSyncOneIdempotentCycle(t *testing.T) {
 	n := testNoteRef("p1", "购物清单", "牛奶\n鸡蛋")
 
 	// 1) 首推 → created。
-	status, memID, err := s.memoraSyncOne(ctx, n)
+	status, memID, err := s.memoraSyncOne(ctx, "", n)
 	if err != nil || status != "created" {
 		t.Fatalf("首推应 created，got %s err=%v", status, err)
 	}
@@ -232,7 +464,7 @@ func TestMemoraSyncOneIdempotentCycle(t *testing.T) {
 	}
 
 	// 2) 重推同内容 → skipped（不新建）。
-	status, memID2, err := s.memoraSyncOne(ctx, n)
+	status, memID2, err := s.memoraSyncOne(ctx, "", n)
 	if err != nil || status != "skipped" {
 		t.Fatalf("重推应 skipped，got %s err=%v", status, err)
 	}
@@ -248,7 +480,7 @@ func TestMemoraSyncOneIdempotentCycle(t *testing.T) {
 
 	// 3) 内容变化 → updated（PUT CAS）。
 	n.note.Content = "牛奶\n鸡蛋\n面包"
-	status, memID3, err := s.memoraSyncOne(ctx, n)
+	status, memID3, err := s.memoraSyncOne(ctx, "", n)
 	if err != nil || status != "updated" {
 		t.Fatalf("内容变化应 updated，got %s err=%v", status, err)
 	}
@@ -299,12 +531,12 @@ func TestMemoraSyncOneFailures(t *testing.T) {
 	s := &Server{memora: memora.NewClient(srv.URL, "", "s", "", "", "", time.Second)}
 	ctx := context.Background()
 
-	status, _, err := s.memoraSyncOne(ctx, noteRef{id: "ghost"})
+	status, _, err := s.memoraSyncOne(ctx, "", noteRef{id: "ghost"})
 	if status != "failed" || err == nil || !strings.Contains(err.Error(), "note not found") {
 		t.Fatalf("store 查不到应 failed，got %s err=%v", status, err)
 	}
 
-	status, _, err = s.memoraSyncOne(ctx, testNoteRef("p2", "空笔记", "   "))
+	status, _, err = s.memoraSyncOne(ctx, "", testNoteRef("p2", "空笔记", "   "))
 	if status != "failed" || err == nil || !strings.Contains(err.Error(), "no content") {
 		t.Fatalf("空正文应 failed，got %s err=%v", status, err)
 	}
@@ -313,7 +545,7 @@ func TestMemoraSyncOneFailures(t *testing.T) {
 // TestMemoraSyncOneUpstreamDown 上游不可达 ⇒ failed（不 panic、不部分成功）。
 func TestMemoraSyncOneUpstreamDown(t *testing.T) {
 	s := &Server{memora: memora.NewClient("http://127.0.0.1:1", "", "s", "", "", "", time.Second)}
-	status, _, err := s.memoraSyncOne(context.Background(), testNoteRef("p3", "t", "c"))
+	status, _, err := s.memoraSyncOne(context.Background(), "", testNoteRef("p3", "t", "c"))
 	if status != "failed" || err == nil {
 		t.Fatalf("上游不可达应 failed，got %s err=%v", status, err)
 	}
@@ -389,7 +621,7 @@ func TestMemoraSyncSourceUpdatedAtRFC3339(t *testing.T) {
 
 	s := &Server{memora: memora.NewClient(upstream.URL, "", "s", "", "", "", time.Second)}
 	ref := testNoteRef("p9", "t", "c")
-	if _, _, err := s.memoraSyncOne(context.Background(), ref); err != nil {
+	if _, _, err := s.memoraSyncOne(context.Background(), "", ref); err != nil {
 		t.Fatalf("sync: %v", err)
 	}
 	want := "2026-11-13T08:00:00Z"
@@ -406,8 +638,9 @@ func TestMemoraNoteItemDetailPassthrough(t *testing.T) {
 	client := memora.NewClient(srv.URL, "", "s", "tenant-a", "proj-b", "pocketd", 5*time.Second)
 	s := &Server{memora: client}
 
-	// 造一条：假端是空库，先 POST 再读详情。
-	if _, err := client.PushNote(context.Background(), memora.PushNoteRequest{Title: "t", HTML: "<p>清单</p>"}); err != nil {
+	// 造一条：假端是空库，先 POST 再读详情。直接调 handler 没有认证 claims ⇒
+	// uid 回落 "local"，handler 走 userMemoraProject("local") 的派生项目。
+	if _, err := client.PushNoteProject(context.Background(), memoraProjectForUser("local"), memora.PushNoteRequest{Title: "t", HTML: "<p>清单</p>"}); err != nil {
 		t.Fatalf("seed push: %v", err)
 	}
 
@@ -462,6 +695,10 @@ func TestMemoraStatusExposesV2Channel(t *testing.T) {
 		})
 		mux.HandleFunc("/api/stats", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(healthStatus)
+		})
+		mux.HandleFunc("/api/projects", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, `{"project":{"project_id":"x"}}`)
 		})
 		mux.HandleFunc("/api/v2/notebook/notes", func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(v2Status)

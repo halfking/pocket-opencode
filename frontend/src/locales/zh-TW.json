@@ -613,7 +613,8 @@
     "link": {
       "allNotes": "全部筆記",
       "allMeetings": "全部會議",
-      "allPkm": "開啟 PKM"
+      "allPkm": "開啟 PKM",
+      "memora": "Memory library"
     },
     "empty": {
       "title": "尚無筆記",
@@ -711,5 +712,77 @@
     "aria": {
       "entriesCount": "{n} 項安排"
     }
+  },
+  "memoraNotes": {
+    "tabs": {
+      "notes": "Notes",
+      "memories": "Memories"
+    },
+    "action": {
+      "search": "Search",
+      "clearSearch": "Clear",
+      "back": "Back to notes",
+      "locateLocal": "Locate local note",
+      "history": "Version history",
+      "restore": "Restore this version",
+      "confirmRestore": "Confirm restore to r{rev}",
+      "retry": "Retry"
+    },
+    "searchPlaceholder": "Search cloud note titles or content…",
+    "memorySearchPlaceholder": "Semantic memory search…",
+    "searching": "Searching…",
+    "stats": {
+      "total": "{count} notes",
+      "active": "{count} active",
+      "archived": "{count} archived",
+      "notebooks": "{count} notebooks",
+      "memories": "{count} memories"
+    },
+    "filter": {
+      "all": "All"
+    },
+    "search": {
+      "results": "{count} results",
+      "empty": "No matching cloud notes",
+      "emptyHint": "Try another keyword or filter"
+    },
+    "empty": {
+      "title": "No notes in memory library yet",
+      "hint": "Tap Sync to memory library on the notes page, or pull to refresh"
+    },
+    "memories": {
+      "empty": "No memories yet",
+      "hits": "{count} hybrid search hits",
+      "noHits": "No matching memories",
+      "loadMore": "Load more"
+    },
+    "detail": {
+      "untitled": "(Untitled)",
+      "locate": "Location: ",
+      "updated": "Updated {time}",
+      "noContent": "(No content)",
+      "historyTitle": "Version history",
+      "historyLoading": "Loading versions…",
+      "historyEmpty": "No version history yet",
+      "previewBanner": "Viewing historical version r{rev}",
+      "restoreDone": "Restored to r{from} (new version r{to})"
+    },
+    "lifecycle": {
+      "active": "Active",
+      "archived": "Archived",
+      "trash": "Trash"
+    },
+    "source": {
+      "local": "Local note"
+    },
+    "loadFailed": "Failed to load memory library",
+    "detailFailed": "Failed to load note detail",
+    "historyFailed": "Failed to load version history",
+    "restoreFailed": "Failed to restore version",
+    "searchFailed": "Search failed",
+    "memoriesFailed": "Failed to load memories",
+    "memorySearchFailed": "Memory search failed",
+    "ungrouped": "Ungrouped",
+    "memoryFallback": "Memory"
   }
 }

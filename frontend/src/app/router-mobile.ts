@@ -134,6 +134,14 @@ const router = createRouter({
       component: () => import('../features/notes/NotesHubView.vue'),
       meta: { requiresAuth: true, requiresLobster: true, title: '笔记', bottomNav: true, scrollMode: 'self' }
     },
+    // 笔记 — 记忆库（memora 云端笔记/记忆：结构树 + 检索定位 + 版本管理）
+    // 须在 /notes/:id 之前声明，否则 'memora' 会被当成笔记 id。
+    {
+      path: '/notes/memora',
+      name: 'notes-memora',
+      component: () => import('../features/notes/MemoraNotesView.vue'),
+      meta: { requiresAuth: true, requiresLobster: true, title: '记忆库', bottomNav: false, canGoBack: true, scrollMode: 'self' }
+    },
     // 笔记 — 全部手记（从 Hub 的「全部笔记」进入，chips 只切来源不摊开全量）
     // 须在 /notes/:id 之前声明，否则 'voice' 会被当成笔记 id。
     {

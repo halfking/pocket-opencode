@@ -106,6 +106,9 @@ type Server struct {
 	upgrader           websocket.Upgrader
 	// Phase 0: 个人助理模块 store 与依赖
 	memora           *memora.HTTPClient // memora 记忆库客户端；nil = 未配置（路由 503）
+	// memoraProjects 缓存「已确保存在的 per-user memora 项目」（key=projectID），
+	// 避免每次请求都打一次 POST /api/projects。零值可用。
+	memoraProjects sync.Map
 	notesStore       *notes.Store
 	pool             *pgxpool.Pool
 	emailStore       *email.Store
@@ -871,8 +874,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/memora/search", s.requireAuth(s.handleMemoraSearch))
 	mux.HandleFunc("/api/memora/notes/push", s.requireAuth(s.handleMemoraNotePush))
 	// notebook 面（2026-11-13，A5 thin integration）：/api/v2/notebook/* 的转发
+	// 2026-12-22：按 pocket 用户分项目隔离 + 结构树/版本历史/恢复/记忆列表。
 	mux.HandleFunc("/api/memora/notes/sync", s.requireAuth(s.handleMemoraNoteSync))
 	mux.HandleFunc("/api/memora/notes/search", s.requireAuth(s.handleMemoraNoteSearch))
+	mux.HandleFunc("/api/memora/notes/structure", s.requireAuth(s.handleMemoraNoteStructure))
+	mux.HandleFunc("/api/memora/memories", s.requireAuth(s.handleMemoraMemories))
 	mux.HandleFunc("/api/memora/notes/", s.requireAuth(s.handleMemoraNoteItem))
 	// RedClaw 门户同步策略兜底实现（前端 redclaw-portal.ts 的 base 兜底链最后一跳；
 	// 此前 404 ⇒ 前端降级 local-only，本地 rig 收件箱读不到服务端邮件）

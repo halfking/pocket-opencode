@@ -154,7 +154,7 @@ func (s *Server) handleKnowledgeSearch(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		background.Go("knowledge-search-memora", func() {
 			defer wg.Done()
-			results := s.searchMemora(ctx, query, tags, limit*2)
+			results := s.searchMemora(ctx, userID, query, tags, limit*2)
 			mu.Lock()
 			allResults = append(allResults, results...)
 			mu.Unlock()
@@ -302,9 +302,14 @@ func (s *Server) searchLocalNotes(ctx context.Context, userID, workspaceID, quer
 	return results
 }
 
-// searchMemora 搜索 Memora 记忆库。
-func (s *Server) searchMemora(ctx context.Context, query string, tags []string, limit int) []KnowledgeSearchResult {
-	resp, err := s.memora.SearchHybrid(ctx, query, limit, tags)
+// searchMemora 搜索 Memora 记忆库（限定在当前 pocket 用户自己的 memora 项目）。
+func (s *Server) searchMemora(ctx context.Context, uid, query string, tags []string, limit int) []KnowledgeSearchResult {
+	pid, perr := s.userMemoraProject(ctx, uid)
+	if perr != nil {
+		log.Printf("[knowledge-search] memora project ensure failed: %v", perr)
+		return nil
+	}
+	resp, err := s.memora.SearchHybridProject(ctx, pid, query, limit, tags)
 	if err != nil {
 		log.Printf("[knowledge-search] memora search failed: %v", err)
 		return nil

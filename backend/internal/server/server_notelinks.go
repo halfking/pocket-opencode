@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/halfking/pocket-opencode/backend/internal/memora"
 	"github.com/halfking/pocket-opencode/backend/internal/notelinks"
 )
 
@@ -153,9 +154,9 @@ func (s *Server) handleNoteLinkDelete(w http.ResponseWriter, r *http.Request) {
 // handleNoteRelated — GET /api/notes/:id/related
 //
 // Get related notes for a given note, including:
-//  - Manual links (created by user)
-//  - AI-recommended links (if available, with confidence scores)
-//  - Backlinks (notes that link to this note)
+//   - Manual links (created by user)
+//   - AI-recommended links (if available, with confidence scores)
+//   - Backlinks (notes that link to this note)
 //
 // Returns enriched link data with note snippets for preview.
 func (s *Server) handleNoteRelated(w http.ResponseWriter, r *http.Request) {
@@ -266,8 +267,15 @@ func (s *Server) handleNoteRelated(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 		defer cancel()
 
-		// Use memora's search to find similar notes
-		searchResp, err := s.memora.SearchHybrid(ctx, note.Content[:minInt(500, len(note.Content))], 5, nil)
+		// Use memora's search to find similar notes (scoped to this user's project)
+		pid, perr := s.userMemoraProject(ctx, uid)
+		var searchResp *memora.SearchResponse
+		var err error
+		if perr == nil {
+			searchResp, err = s.memora.SearchHybridProject(ctx, pid, note.Content[:minInt(500, len(note.Content))], 5, nil)
+		} else {
+			err = perr
+		}
 		if err == nil && searchResp != nil {
 			for _, hit := range searchResp.Results {
 				// Skip if already manually linked or is the note itself

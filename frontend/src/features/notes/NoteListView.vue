@@ -21,6 +21,17 @@
       <!-- memora 记忆库同步入口（A5 薄集成）：把当前筛选下的手记批量推送到
            memora notebook。幂等（同内容重推 skipped / 变化 updated），进度
            分块回报；未配置 memora 时后端 503，toast 如实转述原因。 -->
+      <!-- 记忆库入口：结构树 + 检索定位 + 版本管理（每个用户独立 memora 项目）。 -->
+      <button
+        class="notes-action"
+        type="button"
+        aria-label="打开记忆库"
+        data-testid="notes-open-memora"
+        @click="router.push('/notes/memora')"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+        <span class="sr-only">打开记忆库</span>
+      </button>
       <button
         class="notes-action"
         type="button"

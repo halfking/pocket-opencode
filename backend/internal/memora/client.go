@@ -353,6 +353,17 @@ func (c *HTTPClient) getOrSignV2Token() (string, error) {
 // 附加业务头（如 If-Match），nil 即无。非 2xx 一律 error（信息含状态码与响应
 // 片段，412 version_conflict 也不例外——调用方按字符串里的状态码分支）。
 func (c *HTTPClient) doV2(ctx context.Context, method, path string, body any, out any, extraHdrs map[string]string) error {
+	return c.doV2Project(ctx, "", method, path, body, out, extraHdrs)
+}
+
+// doV2Project 同 doV2，但可显式覆盖 X-Project-Id（per-user 作用域用）。
+// projectID 为空回落到客户端默认 c.ProjectID。
+//
+// 为什么要可覆盖：memora notebook 的归属隔离维度是 tenant + project
+// （internal/notebook/store.go scopeForRead），不是 JWT sub；openpocket 的
+// 每个用户通过各自的 memora 项目隔离，所以每次请求必须带对应用户的
+// project id。
+func (c *HTTPClient) doV2Project(ctx context.Context, projectID, method, path string, body any, out any, extraHdrs map[string]string) error {
 	var rdr io.Reader
 	if body != nil {
 		buf, err := json.Marshal(body)
@@ -372,7 +383,7 @@ func (c *HTTPClient) doV2(ctx context.Context, method, path string, body any, ou
 		req.Header.Set(k, v)
 	}
 	req.Header.Set("X-Tenant-Id", c.TenantID)
-	req.Header.Set("X-Project-Id", c.ProjectID)
+	req.Header.Set("X-Project-Id", c.effectiveProject(projectID))
 	if tok, terr := c.getOrSignV2Token(); terr != nil {
 		return fmt.Errorf("memora: sign v2 token: %w", terr)
 	} else if tok != "" {
@@ -397,6 +408,11 @@ func (c *HTTPClient) doV2(ctx context.Context, method, path string, body any, ou
 
 // do 发起一次 JSON 请求并解码响应。非 2xx 一律 error（信息含状态码与响应片段）。
 func (c *HTTPClient) do(ctx context.Context, method, path string, body any, out any) error {
+	return c.doProject(ctx, "", method, path, body, out)
+}
+
+// doProject 同 do，但可显式覆盖 X-Project-Id（per-user 记忆检索/写入用）。
+func (c *HTTPClient) doProject(ctx context.Context, projectID, method, path string, body any, out any) error {
 	var rdr io.Reader
 	if body != nil {
 		buf, err := json.Marshal(body)
@@ -415,7 +431,7 @@ func (c *HTTPClient) do(ctx context.Context, method, path string, body any, out 
 	// project 归属：memora 侧 ProjectAuthz 中间件按 claim / 头解析；
 	// 头是显式通道，claim 由上面 JWT 带上，两者一致。
 	req.Header.Set("X-Tenant-Id", c.TenantID)
-	req.Header.Set("X-Project-Id", c.ProjectID)
+	req.Header.Set("X-Project-Id", c.effectiveProject(projectID))
 	if tok, terr := c.getOrSignToken(); terr != nil {
 		return fmt.Errorf("memora: sign token: %w", terr)
 	} else if tok != "" {
@@ -490,6 +506,12 @@ const notebookBase = "/api/v2/notebook"
 // 标签过滤语义（非全文检索），tag 为精确匹配——openpocket 的「云端记忆库
 // 搜索」用它，幂等去重也靠 tag=sync:openpocket:note:<id> 定位旧推送。
 func (c *HTTPClient) SearchNotes(ctx context.Context, q NotebookQuery) (*NotebookListResponse, error) {
+	return c.SearchNotesProject(ctx, "", q)
+}
+
+// SearchNotesProject 同 SearchNotes，但显式指定 memora 项目（per-user 作用域）。
+// projectID 为空回落到客户端默认项目。
+func (c *HTTPClient) SearchNotesProject(ctx context.Context, projectID string, q NotebookQuery) (*NotebookListResponse, error) {
 	params := url.Values{}
 	if v := strings.TrimSpace(q.KBID); v != "" {
 		params.Set("kb_id", v)
@@ -514,7 +536,7 @@ func (c *HTTPClient) SearchNotes(ctx context.Context, q NotebookQuery) (*Noteboo
 		path += "?" + enc
 	}
 	var out NotebookListResponse
-	if err := c.doV2(ctx, http.MethodGet, path, nil, &out, nil); err != nil {
+	if err := c.doV2Project(ctx, projectID, http.MethodGet, path, nil, &out, nil); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -522,12 +544,22 @@ func (c *HTTPClient) SearchNotes(ctx context.Context, q NotebookQuery) (*Noteboo
 
 // GetNote 读单条笔记（GET /notes/:id，head 版本；历史 revision 本轮不用）。
 func (c *HTTPClient) GetNote(ctx context.Context, id string) (*NotebookNote, error) {
+	return c.GetNoteRevisionProject(ctx, "", id, 0)
+}
+
+// GetNoteRevisionProject 读单条笔记，可指定历史版本（revision>0 ⇒ GET
+// /notes/:id?revision=rK；0 读当前 head）。指定用户项目。
+func (c *HTTPClient) GetNoteRevisionProject(ctx context.Context, projectID, id string, revision int) (*NotebookNote, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, fmt.Errorf("memora: note id is required")
 	}
+	path := notebookBase + "/notes/" + url.PathEscape(id)
+	if revision > 0 {
+		path += "?revision=" + strconv.Itoa(revision)
+	}
 	var out NotebookNote
-	if err := c.doV2(ctx, http.MethodGet, notebookBase+"/notes/"+url.PathEscape(id), nil, &out, nil); err != nil {
+	if err := c.doV2Project(ctx, projectID, http.MethodGet, path, nil, &out, nil); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -537,12 +569,17 @@ func (c *HTTPClient) GetNote(ctx context.Context, id string) (*NotebookNote, err
 // memora 侧没有幂等键消费（Idempotency-Key 不被识别），重试安全由调用方
 // 按「tag 定位旧推送 + 内容哈希比对 + PUT 更新」组合实现（见 server_memora.go）。
 func (c *HTTPClient) PushNote(ctx context.Context, req PushNoteRequest) (*PushNoteResponse, error) {
+	return c.PushNoteProject(ctx, "", req)
+}
+
+// PushNoteProject 同 PushNote，指定用户项目。
+func (c *HTTPClient) PushNoteProject(ctx context.Context, projectID string, req PushNoteRequest) (*PushNoteResponse, error) {
 	if strings.TrimSpace(req.Title) == "" {
 		return nil, fmt.Errorf("memora: note title is required")
 	}
 	var out PushNoteResponse
 	// 201 也在 2xx 区间，doV2 直接过。
-	if err := c.doV2(ctx, http.MethodPost, notebookBase+"/notes", req, &out, nil); err != nil {
+	if err := c.doV2Project(ctx, projectID, http.MethodPost, notebookBase+"/notes", req, &out, nil); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -554,6 +591,11 @@ func (c *HTTPClient) PushNote(ctx context.Context, req PushNoteRequest) (*PushNo
 // 时 memora 回 412 {error:version_conflict,...}，经 doV2 成为带 "HTTP 412" 的
 // error 返回。
 func (c *HTTPClient) UpdateNote(ctx context.Context, id string, baseVersion int, req PushNoteRequest) (*PushNoteResponse, error) {
+	return c.UpdateNoteProject(ctx, "", id, baseVersion, req)
+}
+
+// UpdateNoteProject 同 UpdateNote，指定用户项目。
+func (c *HTTPClient) UpdateNoteProject(ctx context.Context, projectID, id string, baseVersion int, req PushNoteRequest) (*PushNoteResponse, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
 		return nil, fmt.Errorf("memora: note id is required")
@@ -563,7 +605,7 @@ func (c *HTTPClient) UpdateNote(ctx context.Context, id string, baseVersion int,
 	}
 	var out PushNoteResponse
 	hdrs := map[string]string{"If-Match": strconv.Itoa(baseVersion)}
-	if err := c.doV2(ctx, http.MethodPut, notebookBase+"/notes/"+url.PathEscape(id), req, &out, hdrs); err != nil {
+	if err := c.doV2Project(ctx, projectID, http.MethodPut, notebookBase+"/notes/"+url.PathEscape(id), req, &out, hdrs); err != nil {
 		return nil, err
 	}
 	return &out, nil

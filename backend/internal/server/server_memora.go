@@ -72,14 +72,25 @@ func (s *Server) handleMemoraStatus(w http.ResponseWriter, r *http.Request) {
 	// reachable=true，而 notes/search 每次都被拒。这里把 V2 通道的结果如实
 	// 附在响应里；**不改** reachable 与状态码的既有语义（旧通道可用仍算
 	// 200），避免把「笔记同步降级」误报成「memora 整体不可用」。
-	out["v2"] = s.memoraV2Probe(ctx)
+	//
+	// 2026-12-22：V2 探测改打「当前用户自己的 memora 项目」（按需确保存在），
+	// 因为每条 notebook 路由都已按用户项目隔离——探共享项目绿了不代表
+	// 用户项目可用。
+	uid := s.userIDFromRequest(r)
+	out["user_scoped"] = true
+	if pid, perr := s.userMemoraProject(ctx, uid); perr != nil {
+		out["v2"] = map[string]any{"ok": false, "error": perr.Error()}
+	} else {
+		out["project"] = pid
+		out["v2"] = s.memoraV2Probe(ctx, pid)
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
-// memoraV2Probe 探一次 notebook 面（GET /notes?limit=1），返回给 /api/memora/status：
-// ok=true，或 ok=false + error（+ 401 时的排障提示）。
-func (s *Server) memoraV2Probe(ctx context.Context) map[string]any {
-	if _, err := s.memora.SearchNotes(ctx, memora.NotebookQuery{Limit: 1}); err != nil {
+// memoraV2Probe 探一次 notebook 面（GET /notes?limit=1，指定项目），返回给
+// /api/memora/status：ok=true，或 ok=false + error（+ 401 时的排障提示）。
+func (s *Server) memoraV2Probe(ctx context.Context, projectID string) map[string]any {
+	if _, err := s.memora.SearchNotesProject(ctx, projectID, memora.NotebookQuery{Limit: 1}); err != nil {
 		v2 := map[string]any{"ok": false, "error": err.Error()}
 		if memora.IsUnauthorized(err) {
 			v2["issuer"] = s.memora.V2Issuer
@@ -112,7 +123,12 @@ func (s *Server) handleMemoraSearch(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "query is required")
 		return
 	}
-	res, err := s.memora.SearchHybrid(r.Context(), req.Query, req.TopK, req.Tags)
+	pid, perr := s.userMemoraProject(r.Context(), s.userIDFromRequest(r))
+	if perr != nil {
+		writeError(w, http.StatusBadGateway, perr.Error())
+		return
+	}
+	res, err := s.memora.SearchHybridProject(r.Context(), pid, req.Query, req.TopK, req.Tags)
 	if err != nil {
 		// 上游 4xx/不可达都按 502 透出（与 kxmemory 客户端错误语义一致）。
 		writeError(w, http.StatusBadGateway, err.Error())
@@ -175,7 +191,12 @@ func (s *Server) handleMemoraNotePush(w http.ResponseWriter, r *http.Request) {
 		tags = []string{}
 	}
 	tags = append(tags, source)
-	add, err := s.memora.Add(r.Context(), memora.AddRequest{
+	pid, perr := s.userMemoraProject(r.Context(), uid)
+	if perr != nil {
+		writeError(w, http.StatusBadGateway, perr.Error())
+		return
+	}
+	add, err := s.memora.AddProject(r.Context(), pid, memora.AddRequest{
 		Content: content,
 		Tags:    tags,
 		Metadata: map[string]any{
@@ -222,46 +243,195 @@ const (
 	memoraSyncContentRunes = 20_000
 )
 
-// handleMemoraNoteItem 转发单条详情（GET /api/memora/notes/{id}）。
+// handleMemoraNoteItem 是 /api/memora/notes/{id} 子树的分发入口：
 //
-// 为什么多这一条：memora 的列表行**不含正文**（NoteListItem 无 plain_text），
-// 前端「云端命中展开正文」需要详情；薄转发一条 GET，不做缓存。
-// ServeMux 精确路径（/api/memora/notes/push、/sync、/search）比本子树更长，
-// 优先命中，不会落到这里。
+//	GET  /api/memora/notes/{id}[?revision=rK]   单条详情（可读历史版本正文）
+//	GET  /api/memora/notes/{id}/history         版本历史列表
+//	POST /api/memora/notes/{id}/restore         恢复到指定版本
+//
+// 所有子操作都限定在「当前 pocket 用户自己的 memora 项目」内（userMemoraProject）
+// ⇒ 换一个用户拿同一个 id 也查不到（memora 侧按项目隔离，回 404）。
+// ServeMux 精确路径（/notes/push、/notes/sync、/notes/search、/notes/structure）
+// 比本子树更长，优先命中，不会落到这里。
 func (s *Server) handleMemoraNoteItem(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeError(w, http.StatusMethodNotAllowed, "GET only")
-		return
-	}
 	if s.memora == nil {
 		writeError(w, http.StatusServiceUnavailable, memoraDisabledMsg)
 		return
 	}
-	id := strings.TrimPrefix(r.URL.Path, "/api/memora/notes/")
-	id = strings.Trim(id, "/")
-	if id == "" || id == "sync" || id == "search" || id == "push" {
+	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/memora/notes/"), "/")
+	parts := strings.Split(rest, "/")
+	id := parts[0]
+	if id == "" || id == "sync" || id == "search" || id == "push" || id == "structure" {
 		writeError(w, http.StatusNotFound, "note id is required")
 		return
 	}
-	note, err := s.memora.GetNote(r.Context(), id)
+	if len(parts) > 1 {
+		switch parts[1] {
+		case "history":
+			if r.Method != http.MethodGet {
+				writeError(w, http.StatusMethodNotAllowed, "GET only")
+				return
+			}
+			s.handleMemoraNoteHistory(w, r, id)
+		case "restore":
+			if r.Method != http.MethodPost {
+				writeError(w, http.StatusMethodNotAllowed, "POST only")
+				return
+			}
+			s.handleMemoraNoteRestore(w, r, id)
+		default:
+			writeError(w, http.StatusNotFound, "unknown note action")
+		}
+		return
+	}
+	if r.Method != http.MethodGet {
+		writeError(w, http.StatusMethodNotAllowed, "GET only")
+		return
+	}
+	revision := 0
+	if raw := strings.TrimSpace(r.URL.Query().Get("revision")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			writeError(w, http.StatusBadRequest, "revision must be a positive integer")
+			return
+		}
+		revision = parsed
+	}
+	pid, perr := s.userMemoraProject(r.Context(), s.userIDFromRequest(r))
+	if perr != nil {
+		writeError(w, http.StatusBadGateway, perr.Error())
+		return
+	}
+	note, err := s.memora.GetNoteRevisionProject(r.Context(), pid, id, revision)
 	if err != nil {
+		if memora.IsStatus(err, http.StatusNotFound) {
+			writeError(w, http.StatusNotFound, "note not found")
+			return
+		}
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	out := memoraNoteDetailJSON(note)
+	if revision > 0 {
+		out["historical"] = true
+		out["requested_revision"] = revision
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// memoraNoteDetailJSON 把 memora 详情投影成前端契约（含来源本机笔记 id）。
+func memoraNoteDetailJSON(note *memora.NotebookNote) map[string]any {
+	return map[string]any{
+		"id":             note.ID,
+		"kb_id":          note.KBID,
+		"title":          note.Title,
+		"lifecycle":      note.Lifecycle,
+		"revision":       note.Revision,
+		"html":           note.HTML,
+		"plain_text":     note.PlainText,
+		"tags":           note.Tags,
+		"change_reason":  note.ChangeReason,
+		"created_at":     note.CreatedAt,
+		"updated_at":     note.UpdatedAt,
+		"etag":           note.Etag,
+		"removed":        note.Removed,
+		"source":         "memora",
+		"source_note_id": memoraSourceNoteIDFromTags(note.Tags),
+	}
+}
+
+// handleMemoraNoteHistory 转发版本历史（GET /api/memora/notes/{id}/history）。
+func (s *Server) handleMemoraNoteHistory(w http.ResponseWriter, r *http.Request, id string) {
+	limit := 0
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			writeError(w, http.StatusBadRequest, "limit must be a positive integer")
+			return
+		}
+		limit = parsed
+		if limit > 100 {
+			limit = 100
+		}
+	}
+	pid, perr := s.userMemoraProject(r.Context(), s.userIDFromRequest(r))
+	if perr != nil {
+		writeError(w, http.StatusBadGateway, perr.Error())
+		return
+	}
+	hist, err := s.memora.NoteHistory(r.Context(), pid, id, limit)
+	if err != nil {
+		if memora.IsStatus(err, http.StatusNotFound) {
+			writeError(w, http.StatusNotFound, "note not found")
+			return
+		}
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	if hist.Items == nil {
+		hist.Items = []memora.RevisionSummary{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"items":  hist.Items,
+		"total":  hist.Total,
+		"noteId": id,
+		"source": "memora",
+	})
+}
+
+// memoraRestoreRequest 是 POST /api/memora/notes/{id}/restore 的请求体。
+type memoraRestoreRequest struct {
+	TargetRevision int `json:"targetRevision"`
+	BaseVersion    int `json:"baseVersion"`
+	// 兼容蛇形字段（与 memora 报文同名）。
+	TargetRevisionSnake int `json:"target_revision"`
+	BaseVersionSnake    int `json:"base_version"`
+}
+
+// handleMemoraNoteRestore 转发版本恢复（POST /api/memora/notes/{id}/restore）。
+// 恢复会产生一个新 revision（memora 语义），旧版本快照不丢。
+func (s *Server) handleMemoraNoteRestore(w http.ResponseWriter, r *http.Request, id string) {
+	var req memoraRestoreRequest
+	if err := decodeJSONBody(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	target := req.TargetRevision
+	if target == 0 {
+		target = req.TargetRevisionSnake
+	}
+	base := req.BaseVersion
+	if base == 0 {
+		base = req.BaseVersionSnake
+	}
+	if target <= 0 {
+		writeError(w, http.StatusBadRequest, "targetRevision is required")
+		return
+	}
+	pid, perr := s.userMemoraProject(r.Context(), s.userIDFromRequest(r))
+	if perr != nil {
+		writeError(w, http.StatusBadGateway, perr.Error())
+		return
+	}
+	res, err := s.memora.RestoreNote(r.Context(), pid, id, target, base)
+	if err != nil {
+		if memora.IsStatus(err, http.StatusNotFound) {
+			writeError(w, http.StatusNotFound, "note not found")
+			return
+		}
+		if memora.IsStatus(err, http.StatusPreconditionFailed) {
+			writeError(w, http.StatusPreconditionFailed, err.Error())
+			return
+		}
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"id":            note.ID,
-		"kb_id":         note.KBID,
-		"title":         note.Title,
-		"lifecycle":     note.Lifecycle,
-		"revision":      note.Revision,
-		"html":          note.HTML,
-		"plain_text":    note.PlainText,
-		"tags":          note.Tags,
-		"change_reason": note.ChangeReason,
-		"created_at":    note.CreatedAt,
-		"updated_at":    note.UpdatedAt,
-		"etag":          note.Etag,
-		"removed":       note.Removed,
+		"id":            res.ID,
+		"title":         res.Title,
+		"revision":      res.Revision,
+		"etag":          res.Etag,
+		"restored_from": target,
 		"source":        "memora",
 	})
 }
@@ -302,7 +472,12 @@ func (s *Server) handleMemoraNoteSearch(w http.ResponseWriter, r *http.Request) 
 		}
 		page = parsed
 	}
-	res, err := s.memora.SearchNotes(r.Context(), memora.NotebookQuery{
+	pid, perr := s.userMemoraProject(r.Context(), s.userIDFromRequest(r))
+	if perr != nil {
+		writeError(w, http.StatusBadGateway, perr.Error())
+		return
+	}
+	res, err := s.memora.SearchNotesProject(r.Context(), pid, memora.NotebookQuery{
 		Q:         q.Get("q"),
 		Tag:       q.Get("tag"),
 		Lifecycle: q.Get("lifecycle"),
@@ -317,19 +492,25 @@ func (s *Server) handleMemoraNoteSearch(w http.ResponseWriter, r *http.Request) 
 	}
 	items := make([]map[string]any, 0, len(res.Items))
 	for _, it := range res.Items {
-		items = append(items, map[string]any{
-			"id":              it.ID,
-			"kb_id":           it.KBID,
-			"title":           it.Title,
-			"lifecycle":       it.Lifecycle,
-			"current_version": it.CurrentVersion,
-			"tags":            it.Tags,
-			"created_at":      it.CreatedAt,
-			"updated_at":      it.UpdatedAt,
-			"source":          "memora",
-		})
+		items = append(items, memoraNoteListJSON(it))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": res.Total})
+}
+
+// memoraNoteListJSON 把 memora 列表行投影成前端契约（附来源本机笔记 id）。
+func memoraNoteListJSON(it memora.NotebookNote) map[string]any {
+	return map[string]any{
+		"id":              it.ID,
+		"kb_id":           it.KBID,
+		"title":           it.Title,
+		"lifecycle":       it.Lifecycle,
+		"current_version": it.CurrentVersion,
+		"tags":            it.Tags,
+		"created_at":      it.CreatedAt,
+		"updated_at":      it.UpdatedAt,
+		"source":          "memora",
+		"source_note_id":  memoraSourceNoteIDFromTags(it.Tags),
+	}
 }
 
 // memoraSyncRequest 是 POST /api/memora/notes/sync 的请求体。noteIds 与 all
@@ -386,11 +567,17 @@ func (s *Server) handleMemoraNoteSync(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "no notes to sync (noteIds empty or all=true with no notes)")
 		return
 	}
+	// 每个 pocket 用户推送到自己的 memora 项目（隔离见 server_memora_scope.go）。
+	pid, perr := s.userMemoraProject(r.Context(), uid)
+	if perr != nil {
+		writeError(w, http.StatusBadGateway, perr.Error())
+		return
+	}
 
 	results := make([]memoraSyncResult, 0, len(refs))
 	summary := map[string]int{"created": 0, "updated": 0, "skipped": 0, "failed": 0}
 	for _, ref := range refs {
-		status, memID, syncErr := s.memoraSyncOne(r.Context(), ref)
+		status, memID, syncErr := s.memoraSyncOne(r.Context(), pid, ref)
 		res := memoraSyncResult{NoteID: ref.id, Status: status, MemoraID: memID}
 		if ref.note != nil {
 			res.Title = ref.note.Title
@@ -462,8 +649,9 @@ type noteRef struct {
 	note *notes.Note
 }
 
-// memoraSyncOne 推送/更新/跳过单条。返回 (status, memoraID, err)。
-func (s *Server) memoraSyncOne(ctx context.Context, n noteRef) (string, string, error) {
+// memoraSyncOne 推送/更新/跳过单条（限定在 projectID 对应的用户项目内）。
+// 返回 (status, memoraID, err)。
+func (s *Server) memoraSyncOne(ctx context.Context, projectID string, n noteRef) (string, string, error) {
 	if n.note == nil {
 		return "failed", n.id, fmt.Errorf("note not found on server")
 	}
@@ -489,8 +677,8 @@ func (s *Server) memoraSyncOne(ctx context.Context, n noteRef) (string, string, 
 		payload.SourceUpdatedAt = time.Unix(ts, 0).UTC().Format(time.RFC3339)
 	}
 
-	// 1) tag 定位旧推送（精确匹配，最多回一条——noteTag 全局唯一）。
-	found, err := s.memora.SearchNotes(ctx, memora.NotebookQuery{Tag: noteTag, Limit: 10})
+	// 1) tag 定位旧推送（精确匹配，最多回一条——项目内 noteTag 唯一）。
+	found, err := s.memora.SearchNotesProject(ctx, projectID, memora.NotebookQuery{Tag: noteTag, Limit: 10})
 	if err != nil {
 		return "failed", n.id, fmt.Errorf("locate previous push: %s", err.Error())
 	}
@@ -500,14 +688,14 @@ func (s *Server) memoraSyncOne(ctx context.Context, n noteRef) (string, string, 
 			return "skipped", old.ID, nil
 		}
 		// 2) 内容有变 ⇒ 就地更新（CAS：If-Match = 列表行的 current_version）。
-		upd, err := s.memora.UpdateNote(ctx, old.ID, old.CurrentVersion, payload)
+		upd, err := s.memora.UpdateNoteProject(ctx, projectID, old.ID, old.CurrentVersion, payload)
 		if err != nil {
 			return "failed", old.ID, err
 		}
 		return "updated", upd.ID, nil
 	}
 	// 3) 无旧推送 ⇒ 创建。
-	created, err := s.memora.PushNote(ctx, payload)
+	created, err := s.memora.PushNoteProject(ctx, projectID, payload)
 	if err != nil {
 		return "failed", n.id, err
 	}

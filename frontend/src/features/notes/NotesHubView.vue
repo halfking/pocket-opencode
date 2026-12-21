@@ -111,6 +111,13 @@
             <span class="see-all-label">{{ t('notesHub.link.allNotes') }}</span>
             <span class="material-symbols-outlined see-all-chevron" aria-hidden="true">chevron_right</span>
           </button>
+          <!-- 记忆库（memora 云端笔记/记忆）：每个用户独立项目，按结构呈现 +
+               检索定位 + 版本管理。常驻入口，空库用户也能进入。 -->
+          <button type="button" class="see-all-btn" data-testid="notes-hub-memora" @click="go('/notes/memora')">
+            <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+            <span class="see-all-label">{{ t('notesHub.link.memora') }}</span>
+            <span class="material-symbols-outlined see-all-chevron" aria-hidden="true">chevron_right</span>
+          </button>
         </nav>
 
       <div v-if="loading" class="state">

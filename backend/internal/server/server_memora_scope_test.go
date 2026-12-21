@@ -1,0 +1,389 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/halfking/pocket-opencode/backend/internal/auth"
+	"github.com/halfking/pocket-opencode/backend/internal/memora"
+)
+
+// ─── per-user 项目作用域 ───────────────────────────────────────────────────
+
+func TestMemoraProjectForUserStableAndIsolated(t *testing.T) {
+	a1 := memoraProjectForUser("alice")
+	a2 := memoraProjectForUser("alice")
+	b := memoraProjectForUser("bob")
+	if a1 != a2 {
+		t.Fatalf("同一用户应派生同一项目: %q vs %q", a1, a2)
+	}
+	if a1 == b {
+		t.Fatalf("不同用户不得共用 memora 项目: %q", a1)
+	}
+	for _, pid := range []string{a1, b} {
+		if !strings.HasPrefix(pid, memoraUserProjectPrefix) || len(pid) > 100 {
+			t.Fatalf("项目 ID 形态不符: %q", pid)
+		}
+		for _, r := range pid {
+			if !(r == '-' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9') {
+				t.Fatalf("项目 ID 含非法字符 %q: %q", r, pid)
+			}
+		}
+	}
+	if memoraProjectForUser("  ") != memoraProjectForUser("local") {
+		t.Fatal("空 uid 应回落 local 口径")
+	}
+}
+
+// testUserToken 用与 newTestServerWithAuth 相同的 secret 为指定用户签 token。
+func testUserToken(t *testing.T, uid, ws string) string {
+	t.Helper()
+	signer, err := auth.NewSigner("test-secret-for-unit-tests-0123456789", time.Hour)
+	if err != nil {
+		t.Fatalf("NewSigner: %v", err)
+	}
+	tok, err := signer.SignWithWorkspace(uid, "user", ws)
+	if err != nil {
+		t.Fatalf("SignWithWorkspace: %v", err)
+	}
+	return tok
+}
+
+func doMemoraReq(t *testing.T, h http.Handler, token, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	var rdr *strings.Reader
+	if body != "" {
+		rdr = strings.NewReader(body)
+	} else {
+		rdr = strings.NewReader("")
+	}
+	req := httptest.NewRequest(method, path, rdr)
+	req.Header.Set("Authorization", "Bearer "+token)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	return rr
+}
+
+// TestMemoraPerUserProjectAndIsolation 两个 pocket 用户各自一个 memora 项目：
+// 记忆写入/列表/检索/笔记详情都互不可见，且项目只 Ensure 一次。
+func TestMemoraPerUserProjectAndIsolation(t *testing.T) {
+	up, fk := newFakeNotebookUpstream(t)
+	srv, tokenA := newTestServerWithAuth(t)
+	srv.memora = memora.NewClient(up.URL, "", "secret", "tenant-a", "openpocket", "pocketd", 5*time.Second)
+	h := srv.Handler()
+	tokenB := testUserToken(t, "user-b", "test-workspace")
+	pidA := memoraProjectForUser("test-user")
+	pidB := memoraProjectForUser("user-b")
+
+	// 1) 各自写入记忆（POST /api/memora/notes/push 走 legacy /api/add）。
+	rr := doMemoraReq(t, h, tokenA, http.MethodPost, "/api/memora/notes/push", `{"content":"A 的秘密计划","title":"计划"}`)
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("A push 应 201，got %d: %s", rr.Code, rr.Body.String())
+	}
+	rr = doMemoraReq(t, h, tokenB, http.MethodPost, "/api/memora/notes/push", `{"content":"B 的私密内容","title":"私密"}`)
+	if rr.Code != http.StatusCreated {
+		t.Fatalf("B push 应 201，got %d: %s", rr.Code, rr.Body.String())
+	}
+	fk.mu.Lock()
+	created := fk.projectPosts
+	projA, projB := fk.projects[pidA], fk.projects[pidB]
+	fk.mu.Unlock()
+	if created != 2 || !projA || !projB {
+		t.Fatalf("应为两用户各建一个项目（posts=%d A=%v B=%v）", created, projA, projB)
+	}
+
+	// 2) 记忆列表按用户隔离。
+	getMemories := func(token string) map[string]any {
+		rr := doMemoraReq(t, h, token, http.MethodGet, "/api/memora/memories", "")
+		if rr.Code != http.StatusOK {
+			t.Fatalf("memories 应 200，got %d: %s", rr.Code, rr.Body.String())
+		}
+		var out map[string]any
+		if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
+			t.Fatalf("memories 响应应可解析: %v", err)
+		}
+		return out
+	}
+	outA := getMemories(tokenA)
+	outB := getMemories(tokenB)
+	rawA, _ := json.Marshal(outA)
+	rawB, _ := json.Marshal(outB)
+	if !strings.Contains(string(rawA), "A 的秘密计划") || strings.Contains(string(rawA), "B 的私密内容") {
+		t.Fatalf("A 只能看到自己的记忆: %s", rawA)
+	}
+	if !strings.Contains(string(rawB), "B 的私密内容") || strings.Contains(string(rawB), "A 的秘密计划") {
+		t.Fatalf("B 只能看到自己的记忆: %s", rawB)
+	}
+	if outA["project"] != pidA || outB["project"] != pidB {
+		t.Fatalf("记忆列表项目不符: A=%v B=%v", outA["project"], outB["project"])
+	}
+
+	// 3) 混合检索按用户隔离。
+	rr = doMemoraReq(t, h, tokenA, http.MethodPost, "/api/memora/search", `{"query":"秘密"}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("A search 应 200，got %d: %s", rr.Code, rr.Body.String())
+	}
+	var searchA struct {
+		Results []map[string]any `json:"results"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &searchA)
+	if len(searchA.Results) != 1 {
+		t.Fatalf("A 应命中 1 条自己的记忆，got %d", len(searchA.Results))
+	}
+	rr = doMemoraReq(t, h, tokenB, http.MethodPost, "/api/memora/search", `{"query":"秘密"}`)
+	var searchB struct {
+		Results []map[string]any `json:"results"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &searchB)
+	if len(searchB.Results) != 0 {
+		t.Fatalf("B 不得命中 A 的记忆，got %d", len(searchB.Results))
+	}
+
+	// 4) 笔记详情跨用户 404（此前按 id 透传会读别人的项目）。
+	createdNote, err := srv.memora.PushNoteProject(context.Background(), pidA, memora.PushNoteRequest{
+		Title: "A 的云端笔记", HTML: "<p>只有 A 能看</p>", Tags: []string{"工作"},
+	})
+	if err != nil {
+		t.Fatalf("seed note: %v", err)
+	}
+	rr = doMemoraReq(t, h, tokenB, http.MethodGet, "/api/memora/notes/"+createdNote.ID, "")
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("B 读 A 的笔记应 404，got %d: %s", rr.Code, rr.Body.String())
+	}
+	rr = doMemoraReq(t, h, tokenA, http.MethodGet, "/api/memora/notes/"+createdNote.ID, "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("A 读自己的笔记应 200，got %d: %s", rr.Code, rr.Body.String())
+	}
+
+	// 5) 结构树同样隔离：B 的结构里没有 A 的笔记。
+	rr = doMemoraReq(t, h, tokenB, http.MethodGet, "/api/memora/notes/structure", "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("B structure 应 200，got %d: %s", rr.Code, rr.Body.String())
+	}
+	var stB struct {
+		Total int `json:"total"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &stB)
+	if stB.Total != 0 {
+		t.Fatalf("B 的结构树不得含 A 的笔记，got total=%d", stB.Total)
+	}
+
+	// 6) 项目 Ensure 幂等：A 再发请求不应再 POST /api/projects。
+	countBefore := 0
+	fk.mu.Lock()
+	countBefore = fk.projectPosts
+	fk.mu.Unlock()
+	rr = doMemoraReq(t, h, tokenA, http.MethodGet, "/api/memora/notes/search?limit=5", "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("A search 应 200，got %d", rr.Code)
+	}
+	fk.mu.Lock()
+	countAfter := fk.projectPosts
+	fk.mu.Unlock()
+	if countAfter != countBefore {
+		t.Fatalf("项目已确保后不应重复创建（before=%d after=%d）", countBefore, countAfter)
+	}
+}
+
+// TestMemoraStructureTreeAggregation 结构树：笔记本分组 + 未分组、生命周期
+// 计数、标签计数过滤内部 sync tag、来源本机笔记 id 回填。
+func TestMemoraStructureTreeAggregation(t *testing.T) {
+	up, fk := newFakeNotebookUpstream(t)
+	srv, tokenA := newTestServerWithAuth(t)
+	srv.memora = memora.NewClient(up.URL, "", "secret", "tenant-a", "openpocket", "pocketd", 5*time.Second)
+	h := srv.Handler()
+	pidA := memoraProjectForUser("test-user")
+
+	fk.mu.Lock()
+	fk.notebooks = []map[string]any{{"id": "kb-1", "name": "工作笔记本"}}
+	fk.mu.Unlock()
+
+	n1, err := srv.memora.PushNoteProject(context.Background(), pidA, memora.PushNoteRequest{
+		KBID: "kb-1", Title: "周会纪要", HTML: "<p>周会内容</p>",
+		Tags: []string{"工作", "sync:openpocket:note:local-1", "openpocket", "sync:openpocket:hash:abc"},
+	})
+	if err != nil {
+		t.Fatalf("push n1: %v", err)
+	}
+	n2, err := srv.memora.PushNoteProject(context.Background(), pidA, memora.PushNoteRequest{
+		Title: "周末买菜", HTML: "<p>牛奶</p>", Tags: []string{"生活"},
+	})
+	if err != nil {
+		t.Fatalf("push n2: %v", err)
+	}
+	n3, err := srv.memora.PushNoteProject(context.Background(), pidA, memora.PushNoteRequest{
+		KBID: "kb-1", Title: "项目排期", HTML: "<p>排期</p>", Tags: []string{"工作"},
+	})
+	if err != nil {
+		t.Fatalf("push n3: %v", err)
+	}
+	_ = n3
+	// n2 置 archived（模拟生命周期过滤）。
+	fk.mu.Lock()
+	fk.notes[n2.ID].Lifecycle = "archived"
+	fk.mu.Unlock()
+
+	rr := doMemoraReq(t, h, tokenA, http.MethodGet, "/api/memora/notes/structure", "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("structure 应 200，got %d: %s", rr.Code, rr.Body.String())
+	}
+	var out struct {
+		Project string `json:"project"`
+		Total   int    `json:"total"`
+		Stats   struct {
+			Total     int `json:"total"`
+			Active    int `json:"active"`
+			Archived  int `json:"archived"`
+			Trash     int `json:"trash"`
+			Notebooks int `json:"notebooks"`
+			Tags      int `json:"tags"`
+		} `json:"stats"`
+		Groups []struct {
+			ID         string           `json:"id"`
+			Name       string           `json:"name"`
+			Count      int              `json:"count"`
+			Lifecycles map[string]int   `json:"lifecycles"`
+			Tags       []memoraTagCount `json:"tags"`
+			Notes      []map[string]any `json:"notes"`
+		} `json:"groups"`
+		Tags []memoraTagCount `json:"tags"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil {
+		t.Fatalf("structure 响应应可解析: %v", err)
+	}
+	if out.Project != pidA || out.Total != 3 {
+		t.Fatalf("project/total 不符: project=%q total=%d", out.Project, out.Total)
+	}
+	if out.Stats.Active != 2 || out.Stats.Archived != 1 || out.Stats.Trash != 0 || out.Stats.Notebooks != 2 {
+		t.Fatalf("stats 不符: %+v", out.Stats)
+	}
+	if len(out.Groups) != 2 {
+		t.Fatalf("应有 2 个分组（工作笔记本 + 未分组），got %d", len(out.Groups))
+	}
+	g0, g1 := out.Groups[0], out.Groups[1]
+	if g0.ID != "kb-1" || g0.Name != "工作笔记本" || g0.Count != 2 {
+		t.Fatalf("第一个分组应是 kb-1/工作笔记本/2 条: %+v", g0)
+	}
+	if g1.ID != "" || g1.Name != "未分组" || g1.Count != 1 || g1.Lifecycles["archived"] != 1 {
+		t.Fatalf("第二个分组应是未分组/1 条/archived: %+v", g1)
+	}
+	// 标签计数过滤内部 sync tag。
+	for _, tg := range out.Tags {
+		if strings.HasPrefix(tg.Tag, "sync:openpocket:") || tg.Tag == "openpocket" {
+			t.Fatalf("内部同步 tag 不应出现在结构标签里: %+v", out.Tags)
+		}
+	}
+	tagBy := map[string]int{}
+	for _, tg := range out.Tags {
+		tagBy[tg.Tag] = tg.Count
+	}
+	if tagBy["工作"] != 2 || tagBy["生活"] != 1 {
+		t.Fatalf("全局标签计数不符: %+v", tagBy)
+	}
+	// source_note_id 从 tag 回填。
+	found := false
+	for _, n := range g0.Notes {
+		if n["id"] == n1.ID {
+			if n["source_note_id"] != "local-1" {
+				t.Fatalf("source_note_id 应为 local-1，got %v", n["source_note_id"])
+			}
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("分组内应含 n1（id=%s）: %+v", n1.ID, g0.Notes)
+	}
+}
+
+// TestMemoraVersionHistoryDetailRestore 版本管理：历史列表 → 读历史版本正文 →
+// 恢复到旧版本（产生新 revision）→ 跨用户访问 404。
+func TestMemoraVersionHistoryDetailRestore(t *testing.T) {
+	up, _ := newFakeNotebookUpstream(t)
+	srv, tokenA := newTestServerWithAuth(t)
+	srv.memora = memora.NewClient(up.URL, "", "secret", "tenant-a", "openpocket", "pocketd", 5*time.Second)
+	h := srv.Handler()
+	tokenB := testUserToken(t, "user-b", "test-workspace")
+	pidA := memoraProjectForUser("test-user")
+
+	created, err := srv.memora.PushNoteProject(context.Background(), pidA, memora.PushNoteRequest{
+		Title: "版本笔记", HTML: "<p>第一版</p>", Tags: []string{"工作"},
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, err := srv.memora.UpdateNoteProject(context.Background(), pidA, created.ID, 1, memora.PushNoteRequest{
+		Title: "版本笔记", HTML: "<p>第二版</p>", Tags: []string{"工作"},
+	}); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+
+	// 1) 历史列表（新→旧）。
+	rr := doMemoraReq(t, h, tokenA, http.MethodGet, "/api/memora/notes/"+created.ID+"/history", "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("history 应 200，got %d: %s", rr.Code, rr.Body.String())
+	}
+	var hist struct {
+		Items []memora.RevisionSummary `json:"items"`
+		Total int                      `json:"total"`
+	}
+	if err := json.Unmarshal(rr.Body.Bytes(), &hist); err != nil {
+		t.Fatalf("history 响应应可解析: %v", err)
+	}
+	if hist.Total != 2 || len(hist.Items) != 2 || hist.Items[0].Revision != 2 || hist.Items[1].Revision != 1 {
+		t.Fatalf("历史列表不符: %+v", hist)
+	}
+
+	// 2) 读历史版本正文（?revision=1）。
+	rr = doMemoraReq(t, h, tokenA, http.MethodGet, "/api/memora/notes/"+created.ID+"?revision=1", "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("历史版本详情应 200，got %d: %s", rr.Code, rr.Body.String())
+	}
+	var rev1 map[string]any
+	_ = json.Unmarshal(rr.Body.Bytes(), &rev1)
+	if !strings.Contains(rev1["plain_text"].(string), "第一版") || rev1["historical"] != true {
+		t.Fatalf("历史版本正文不符: %+v", rev1)
+	}
+
+	// 3) 恢复到版本 1 ⇒ 生成新 revision 3。
+	rr = doMemoraReq(t, h, tokenA, http.MethodPost, "/api/memora/notes/"+created.ID+"/restore", `{"targetRevision":1,"baseVersion":2}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("restore 应 200，got %d: %s", rr.Code, rr.Body.String())
+	}
+	var restored map[string]any
+	_ = json.Unmarshal(rr.Body.Bytes(), &restored)
+	if restored["revision"].(float64) != 3 || restored["restored_from"].(float64) != 1 {
+		t.Fatalf("restore 响应不符: %+v", restored)
+	}
+	rr = doMemoraReq(t, h, tokenA, http.MethodGet, "/api/memora/notes/"+created.ID, "")
+	var head map[string]any
+	_ = json.Unmarshal(rr.Body.Bytes(), &head)
+	if !strings.Contains(head["plain_text"].(string), "第一版") || head["revision"].(float64) != 3 {
+		t.Fatalf("恢复后 head 应是第一版内容且 revision=3: %+v", head)
+	}
+
+	// 4) 跨用户：详情/历史/恢复全部 404。
+	for _, tc := range []struct{ method, path, body string }{
+		{http.MethodGet, "/api/memora/notes/" + created.ID, ""},
+		{http.MethodGet, "/api/memora/notes/" + created.ID + "/history", ""},
+		{http.MethodPost, "/api/memora/notes/" + created.ID + "/restore", `{"targetRevision":1}`},
+	} {
+		rr := doMemoraReq(t, h, tokenB, tc.method, tc.path, tc.body)
+		if rr.Code != http.StatusNotFound {
+			t.Fatalf("B %s %s 应 404，got %d: %s", tc.method, tc.path, rr.Code, rr.Body.String())
+		}
+	}
+
+	// 5) 参数校验：缺 targetRevision 应 400。
+	rr = doMemoraReq(t, h, tokenA, http.MethodPost, "/api/memora/notes/"+created.ID+"/restore", `{}`)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("缺 targetRevision 应 400，got %d", rr.Code)
+	}
+}

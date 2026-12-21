@@ -613,7 +613,8 @@
     "link": {
       "allNotes": "全部笔记",
       "allMeetings": "全部会议",
-      "allPkm": "打开 PKM"
+      "allPkm": "打开 PKM",
+      "memora": "记忆库"
     },
     "empty": {
       "title": "还没有笔记",
@@ -711,5 +712,77 @@
     "aria": {
       "entriesCount": "{n} 项安排"
     }
+  },
+  "memoraNotes": {
+    "tabs": {
+      "notes": "笔记",
+      "memories": "记忆"
+    },
+    "action": {
+      "search": "搜索",
+      "clearSearch": "清除搜索",
+      "back": "返回笔记列表",
+      "locateLocal": "定位本机笔记",
+      "history": "版本历史",
+      "restore": "恢复到此版本",
+      "confirmRestore": "确认恢复到 r{rev}",
+      "retry": "重试"
+    },
+    "searchPlaceholder": "搜索云端笔记标题或正文…",
+    "memorySearchPlaceholder": "语义检索记忆…",
+    "searching": "检索中…",
+    "stats": {
+      "total": "共 {count} 条笔记",
+      "active": "活跃 {count}",
+      "archived": "归档 {count}",
+      "notebooks": "{count} 个笔记本",
+      "memories": "共 {count} 条记忆"
+    },
+    "filter": {
+      "all": "全部"
+    },
+    "search": {
+      "results": "搜索结果 {count} 条",
+      "empty": "没有匹配的云端笔记",
+      "emptyHint": "换个关键词或筛选条件试试"
+    },
+    "empty": {
+      "title": "记忆库里还没有笔记",
+      "hint": "在本机笔记页点「同步到记忆库」，或点右上角刷新"
+    },
+    "memories": {
+      "empty": "还没有记忆条目",
+      "hits": "混合检索结果 {count} 条",
+      "noHits": "没有匹配的记忆",
+      "loadMore": "加载更多"
+    },
+    "detail": {
+      "untitled": "（无标题）",
+      "locate": "定位：",
+      "updated": "更新 {time}",
+      "noContent": "（无正文）",
+      "historyTitle": "版本历史",
+      "historyLoading": "加载历史版本…",
+      "historyEmpty": "还没有历史版本",
+      "previewBanner": "正在查看历史版本 r{rev}",
+      "restoreDone": "已恢复到 r{from}（新版本 r{to}）"
+    },
+    "lifecycle": {
+      "active": "活跃",
+      "archived": "归档",
+      "trash": "回收站"
+    },
+    "source": {
+      "local": "本机笔记"
+    },
+    "loadFailed": "加载记忆库失败",
+    "detailFailed": "加载笔记详情失败",
+    "historyFailed": "加载版本历史失败",
+    "restoreFailed": "恢复版本失败",
+    "searchFailed": "搜索失败",
+    "memoriesFailed": "加载记忆失败",
+    "memorySearchFailed": "检索记忆失败",
+    "ungrouped": "未分组",
+    "memoryFallback": "记忆"
   }
 }
