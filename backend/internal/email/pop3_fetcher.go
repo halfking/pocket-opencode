@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net"
 	"strconv"
 	"strings"
 	"time"
@@ -83,8 +82,9 @@ func FetchPOP3MailboxWithIdle(ctx context.Context, host string, useTLS bool, use
 	if idle < dialTimeout {
 		dialTimeout = idle
 	}
-	dialer := net.Dialer{Timeout: dialTimeout}
-	conn, err := dialer.DialContext(ctx, "tcp", host)
+	// 2026-12-06：出网统一走 emailDial（POCKET_EMAIL_PROXY 可选 socks5 出口）。
+	// 注意这里 dial 的 host 已含端口（pop3EndpointFor 拼好），与 emailDial 语义一致。
+	conn, err := emailDial(host, dialTimeout)
 	if err != nil {
 		return nil, nil, fmt.Errorf("pop3 dial %s: %w", host, err)
 	}
@@ -300,8 +300,8 @@ func FetchPOP3MessageByIndexByUIDL(ctx context.Context, host string, useTLS bool
 	if idle < dialTimeout {
 		dialTimeout = idle
 	}
-	dialer := net.Dialer{Timeout: dialTimeout}
-	conn, err := dialer.DialContext(ctx, "tcp", host)
+	// 2026-12-06：出网统一走 emailDial（POCKET_EMAIL_PROXY 可选 socks5 出口）。
+	conn, err := emailDial(host, dialTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("pop3 dial %s: %w", host, err)
 	}
@@ -428,8 +428,8 @@ func FetchPOP3MessagesByUIDLs(ctx context.Context, host string, useTLS bool, use
 	if idle < dialTimeout {
 		dialTimeout = idle
 	}
-	dialer := net.Dialer{Timeout: dialTimeout}
-	conn, err := dialer.DialContext(ctx, "tcp", host)
+	// 2026-12-06：出网统一走 emailDial（POCKET_EMAIL_PROXY 可选 socks5 出口）。
+	conn, err := emailDial(host, dialTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("pop3 dial %s: %w", host, err)
 	}
@@ -601,8 +601,8 @@ func FetchPOP3MessageByIndex(ctx context.Context, host string, useTLS bool, user
 	if idle < dialTimeout {
 		dialTimeout = idle
 	}
-	dialer := net.Dialer{Timeout: dialTimeout}
-	conn, err := dialer.DialContext(ctx, "tcp", host)
+	// 2026-12-06：出网统一走 emailDial（POCKET_EMAIL_PROXY 可选 socks5 出口）。
+	conn, err := emailDial(host, dialTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("pop3 dial %s: %w", host, err)
 	}

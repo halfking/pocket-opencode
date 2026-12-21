@@ -284,8 +284,9 @@ func imapDialWithTimeout(addr string, secure bool, timeout time.Duration, tlsCfg
 // 不响应」——生产值是几十秒，测试等不了，也没法在测试里证明这两道保险
 // 真的会让挂住的读返回。
 func imapDialWithIdle(addr string, secure bool, timeout, idle, hard time.Duration, tlsCfg *tls.Config) (*imapclient.Client, error) {
-	netDialer := net.Dialer{Timeout: timeout}
-	conn, err := netDialer.Dial("tcp", addr)
+	// 2026-12-06：出网统一走 emailDial（POCKET_EMAIL_PROXY 可选 socks5 出口），
+	// 解决 211 出口被腾讯系 IMAP 风控的问题。
+	conn, err := emailDial(addr, timeout)
 	if err != nil {
 		return nil, err
 	}

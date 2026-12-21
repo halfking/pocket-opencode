@@ -43,7 +43,7 @@ AI Work Mess 是一款强大的移动端AI编程助手应用，让开发者能�
 │    - JWT Authentication         │
 │    - Instance Management        │
 │    - ACP Agent Adapter          │
-│    - Email OAuth + IMAP         │
+│    - Email OAuth + IMAP/POP3    │
 │    - AI Gateway (Embed/LLM)     │
 └────────────┬────────────────────┘
              │
@@ -62,7 +62,7 @@ AI Work Mess 是一款强大的移动端AI编程助手应用，让开发者能�
 |------|------|
 | **Agent Adapter** | ACP JSON-RPC 2.0 适配器，支持 stdio 连接 Codex/Claude CLI |
 | **WebSocket Hub** | 定向广播 (UserID/WorkspaceID)，支持流式事件 |
-| **Email Module** | OAuth2 + IMAP 邮件同步，kxmemory AI 分类 |
+| **Email Module** | OAuth2 + IMAP 邮件同步（IMAP 被风控拒绝时回退 POP3），kxmemory AI 分类 |
 | **AI Gateway** | 无状态嵌入/LLM 代理，支持企业网关 |
 | **Zagent Gateway** | `services/zagent-gateway`（request_id / X-Correlation-ID 链路） |
 
@@ -258,6 +258,18 @@ adb shell am start -n com.kaixuan.opencode.pocket/.MainActivity
 - **用途**：仅 ACC Integration 部署模式需要
 - **说明**：本地方案使用公共 `golang:alpine` 镜像，无需此依赖
 - **加载方法**：`docker load -i <镜像路径>`
+
+#### 🔁 邮件连接代理（可选）
+
+- **环境变量**：`POCKET_EMAIL_PROXY`
+- **作用**：配置后邮件通道（IMAP/POP3）一律经该代理建连，不配置则直连（`backend/internal/email/email_dial.go:31`）
+- **取值格式**：URL，scheme 只接受 `socks5` / `socks5h` / `direct`，其余 scheme 直接报错
+  （`backend/internal/email/email_dial.go:41-64`）；`socks5://user:pass@host:port` 会带上用户名密码做 SOCKS5 鉴权（`:43-47`）
+- **变量名**：`backend/internal/email/email_dial.go:26` 定义常量 `envEmailProxy = "POCKET_EMAIL_PROXY"`
+
+```bash
+export POCKET_EMAIL_PROXY="socks5://127.0.0.1:1080"
+```
 
 #### 🌐 Docker 网络（自动创建）
 
