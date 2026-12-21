@@ -39,9 +39,10 @@ appId: com.kaixuan.opencode.pocket
     visible: ".*同步到记忆库.*|.*打开记忆库.*"
     timeout: 25000
 # 本机笔记内容已在设备上编辑为 v2：再同步一次让 memora 产生 r2
+# 断言**成功**文案（「已同步 N 条到记忆库」）；失败文案一律不放行。
 - tapOn: "同步到记忆库"
 - extendedWaitUntil:
-    visible: ".*已同步.*|.*同步完成.*|.*同步到记忆库失败.*"
+    visible: ".*已同步 \\d+ 条到记忆库.*"
     timeout: 60000
 - tapOn: "打开记忆库"
 - extendedWaitUntil:
