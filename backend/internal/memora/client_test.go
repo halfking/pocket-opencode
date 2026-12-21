@@ -88,7 +88,7 @@ func newFakeNotebook(t *testing.T) (*httptest.Server, *notebookRecorder) {
 		case http.MethodGet:
 			rec.listQuery = r.URL.Query()
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"items":[{"id":"nb_1","kb_id":"kb_a","title":"购物清单","lifecycle":"active","current_version":3,"tags":["openpocket","sync:openpocket:note:p1","sync:openpocket:hash:abcdef0123456789"],"created_at":"2026-11-13T01:02:03Z","updated_at":"2026-11-13T04:05:06Z"}],"total":1}`))
+			_, _ = w.Write([]byte(`{"items":[{"id":"nb_1","kb_id":"kb_a","title":"购物清单","lifecycle":"active","current_version":3,"tags":["openpocket","openpocket-note-p1","openpocket-hash-abcdef0123456789"],"created_at":"2026-11-13T01:02:03Z","updated_at":"2026-11-13T04:05:06Z"}],"total":1}`))
 		case http.MethodPost:
 			_ = json.NewDecoder(r.Body).Decode(&rec.saveBody)
 			w.WriteHeader(rec.createStatus)
@@ -323,7 +323,7 @@ func TestNotebookPushAndUpdate(t *testing.T) {
 		KBID:            "kb_a",
 		Title:           "会议纪要",
 		HTML:            "<p>正文</p>",
-		Tags:            []string{"openpocket", "sync:openpocket:note:p1"},
+		Tags:            []string{"openpocket", "openpocket-note-p1"},
 		ChangeReason:    "sync:openpocket",
 		SourceUpdatedAt: "2026-11-13T08:00:00Z",
 	})

@@ -500,8 +500,18 @@ const memoryHits = ref<MemoraMemoryHit[]>([])
 const expandedMemory = ref('')
 
 // ── 展示辅助 ─────────────────────────────────────────────────────────────
+/** 内部同步 tag（来源标注 openpocket + 定位 openpocket-note-* / 指纹
+ * openpocket-hash-*，以及旧格式 sync:openpocket:*）不展示给用户。 */
+const INTERNAL_MEMORA_TAG_PREFIXES = [
+  'sync:openpocket:',
+  'openpocket-note-',
+  'openpocket-noteh-',
+  'openpocket-hash-',
+]
 function visibleTags(tags?: string[]): string[] {
-  return (tags || []).filter((tg) => !tg.startsWith('sync:openpocket:') && tg !== 'openpocket')
+  return (tags || []).filter(
+    (tg) => tg !== 'openpocket' && !INTERNAL_MEMORA_TAG_PREFIXES.some((p) => tg.startsWith(p)),
+  )
 }
 
 function lifecycleLabel(lc?: string): string {

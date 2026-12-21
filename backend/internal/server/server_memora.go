@@ -34,8 +34,9 @@ import (
 //（worktree 6dc951d7）。登记的契约差异：memora POST /notes **不消费**
 // Idempotency-Key（handler.go 无该逻辑），任务包「幂等按 client 生成
 // Idempotency-Key」落为「天然重试安全」实现——每条笔记打上
-// sync:openpocket:note:<noteId> 定位 tag 与 sync:openpocket:hash:<sha16> 内容
-// 版本 tag，重推先按 tag 找旧推送：哈希同 ⇒ skip；哈希异 ⇒ PUT 更新（If-Match
+// openpocket-note-<encoded noteId> 定位 tag 与 openpocket-hash-<sha16> 内容
+// 版本 tag（字形受 memora tagPattern 约束，不能含冒号，见 server_memora_scope.go），
+// 重推先按 tag 找旧推送：哈希同 ⇒ skip；哈希异 ⇒ PUT 更新（If-Match
 // CAS）；无旧推送 ⇒ POST 创建。进程重启、重复点击、并发重试都不产生重复笔记。
 
 const memoraDisabledMsg = "memora 未配置（POCKET_MEMORA_BASE_URL）"
@@ -549,7 +550,7 @@ type memoraSyncResult struct {
 
 // handleMemoraNoteSync 批量推送 openpocket 笔记到 memora notebook。
 //
-// 幂等（天然重试安全，见文件头）：每条笔记先按 tag=sync:openpocket:note:<id>
+// 幂等（天然重试安全，见文件头）：每条笔记先按 tag=openpocket-note-<encoded id>
 // 找旧推送 —— 内容哈希同 ⇒ skipped；异 ⇒ PUT（If-Match CAS）；无 ⇒ POST。
 // 单条失败不阻断其余，逐条结果随响应返回。
 func (s *Server) handleMemoraNoteSync(w http.ResponseWriter, r *http.Request) {
@@ -728,7 +729,8 @@ func (s *Server) memoraSyncOne(ctx context.Context, projectID string, n noteRef)
 	payload := memora.PushNoteRequest{
 		Title:        title,
 		HTML:         notePlainToHTML(content),
-		Tags:         append([]string{memoraSyncSourceTag, noteTag, hashTag}, parseNoteTags(n.note.Tags)...),
+		// 用户标签按 memora tagPattern 过滤（含冒号/emoji/超长会让整条 400）。
+		Tags:         memoraSyncTags(n.note.Tags, noteTag, hashTag),
 		ChangeReason: memoraSyncChangeReason,
 	}
 	if ts := n.note.UpdatedAt; ts > 0 {
@@ -767,15 +769,14 @@ func memoraSyncHash(title, content string) string {
 	return hex.EncodeToString(h[:])
 }
 
-func memoraSyncNoteTag(noteID string) string { return "sync:openpocket:note:" + noteID }
-
 // memoraSyncHashTag 只取 16 hex（64 bit）——tag 是给 memora 侧 exact-match 过滤
 // 与碰撞概率「够低」用的，不是防攻击指纹，不需要整串 64 字符塞进 tags。
+// 字形见 server_memora_scope.go 的 tag 契约（memora 不允许冒号）。
 func memoraSyncHashTag(hash string) string {
 	if runes := []rune(hash); len(runes) > 16 {
 		hash = string(runes[:16])
 	}
-	return "sync:openpocket:hash:" + hash
+	return memoraSyncHashTagPrefix + hash
 }
 
 func hasString(list []string, want string) bool {

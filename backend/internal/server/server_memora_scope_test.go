@@ -209,7 +209,7 @@ func TestMemoraStructureTreeAggregation(t *testing.T) {
 
 	n1, err := srv.memora.PushNoteProject(context.Background(), pidA, memora.PushNoteRequest{
 		KBID: "kb-1", Title: "周会纪要", HTML: "<p>周会内容</p>",
-		Tags: []string{"工作", "sync:openpocket:note:local-1", "openpocket", "sync:openpocket:hash:abc"},
+		Tags: []string{"工作", "openpocket-note-local-1", "openpocket", "openpocket-hash-abc"},
 	})
 	if err != nil {
 		t.Fatalf("push n1: %v", err)
@@ -278,7 +278,7 @@ func TestMemoraStructureTreeAggregation(t *testing.T) {
 	}
 	// 标签计数过滤内部 sync tag。
 	for _, tg := range out.Tags {
-		if strings.HasPrefix(tg.Tag, "sync:openpocket:") || tg.Tag == "openpocket" {
+		if isInternalMemoraTag(tg.Tag) {
 			t.Fatalf("内部同步 tag 不应出现在结构标签里: %+v", out.Tags)
 		}
 	}
@@ -451,4 +451,70 @@ func TestMemoraInlineNoteFallback(t *testing.T) {
 	}
 	// 注：srv.notesStore 仍为 nil 的路径（not found on server）保持既有语义；
 	// 本用例直接验证 fallback 转换与同步管线，不和 notesStore 行为混淆。
+}
+
+// TestMemoraSyncTagConformsToPattern 回归（2026-12-22 生产实测）：memora 的
+// notebook tag 校验 `^[\p{L}\p{N} _\-]{1,50}$` 不接受冒号——内部定位 tag
+// 必须是合法字形，且尽量可逆回来源笔记 ID（供 source_note_id 跳转）。
+func TestMemoraSyncTagConformsToPattern(t *testing.T) {
+	// 1) 常规本机笔记 ID（note-<ms>-<base36>）：明文可逆。
+	id := "note-1766400000000-abc123"
+	tag := memoraSyncNoteTag(id)
+	if !memoraNotebookTagPattern.MatchString(tag) {
+		t.Fatalf("定位 tag 不符合 memora 字形: %q", tag)
+	}
+	if tag != "openpocket-note-"+id {
+		t.Fatalf("常规 ID 应走明文定位 tag，got %q", tag)
+	}
+	if got := memoraSourceNoteIDFromTags([]string{tag}); got != id {
+		t.Fatalf("明文定位 tag 应可逆回原 ID，got %q", got)
+	}
+
+	// 2) 含冒号/下划线/非 ASCII 的 ID：可逆转义且仍合法。
+	weird := "n:工_1☀"
+	wtag := memoraSyncNoteTag(weird)
+	if !memoraNotebookTagPattern.MatchString(wtag) {
+		t.Fatalf("含非法字符的 ID 编码后仍须合法: %q", wtag)
+	}
+	if got := memoraSourceNoteIDFromTags([]string{wtag}); got != weird {
+		t.Fatalf("转义定位 tag 应可逆: got %q want %q", got, weird)
+	}
+
+	// 3) 超长 ID：哈希定位兜底（合法、幂等；不可反查）。
+	long := strings.Repeat("x", 80)
+	ltag := memoraSyncNoteTag(long)
+	if !memoraNotebookTagPattern.MatchString(ltag) {
+		t.Fatalf("超长 ID 哈希定位 tag 不合法: %q", ltag)
+	}
+	if !strings.HasPrefix(ltag, memoraSyncNoteRefPrefix) {
+		t.Fatalf("超长 ID 应退化为哈希定位 tag，got %q", ltag)
+	}
+	if got := memoraSourceNoteIDFromTags([]string{ltag}); got != "" {
+		t.Fatalf("哈希定位 tag 不可反查，got %q", got)
+	}
+	if ltag != memoraSyncNoteTag(long) {
+		t.Fatal("哈希定位 tag 必须确定性（幂等锚点）")
+	}
+
+	// 4) 内容指纹 tag 合法。
+	htag := memoraSyncHashTag(memoraSyncHash("t", "c"))
+	if !memoraNotebookTagPattern.MatchString(htag) {
+		t.Fatalf("指纹 tag 不合法: %q", htag)
+	}
+
+	// 5) 用户标签按 memora 规则过滤：非法字形丢弃、内部前缀去重、合法保留。
+	tags := memoraSyncTags(`["工作","a:b","emoji😀","ok_tag","openpocket-note-spoof","openpocket"]`,
+		memoraSyncNoteTag(id), htag)
+	want := map[string]bool{"openpocket": true, "openpocket-note-" + id: true, htag: true, "工作": true, "ok_tag": true}
+	if len(tags) != len(want) {
+		t.Fatalf("同步 tags 数量不符: %v", tags)
+	}
+	for _, tg := range tags {
+		if !want[tg] {
+			t.Fatalf("不应出现 tag %q: %v", tg, tags)
+		}
+		if !memoraNotebookTagPattern.MatchString(tg) {
+			t.Fatalf("输出 tag 不合法: %q", tg)
+		}
+	}
 }

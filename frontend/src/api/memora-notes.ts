@@ -30,7 +30,7 @@ export interface MemoraNoteItem {
   updated_at?: string
   /** 后端固定标注 "memora"，前端据此区分来源。 */
   source?: 'memora'
-  /** 来自同步 tag `sync:openpocket:note:<id>` 的来源本机笔记 ID（无则空）。 */
+  /** 来自同步定位 tag `openpocket-note-<id>` 的编码后来源本机笔记 ID（无则空）。 */
   source_note_id?: string
 }
 
@@ -279,7 +279,7 @@ export const memoraNotesApi = {
 
   /**
    * 批量推送到 memora notebook。幂等：服务端按
-   * sync:openpocket:note:<id> 定位旧推送 + 内容哈希比对，同内容 skipped、
+   * openpocket-note-<id> 定位旧推送 + 内容哈希比对，同内容 skipped、
    * 变化 updated、新笔记 created；单条失败只记在 results 里。
    */
   sync(payload: MemoraSyncPayload): Promise<MemoraSyncResult> {

@@ -504,7 +504,7 @@ const notebookBase = "/api/v2/notebook"
 
 // SearchNotes 列出/检索 notebook 笔记（GET /notes）。q 走 memora 的标题与
 // 标签过滤语义（非全文检索），tag 为精确匹配——openpocket 的「云端记忆库
-// 搜索」用它，幂等去重也靠 tag=sync:openpocket:note:<id> 定位旧推送。
+// 搜索」用它，幂等去重也靠 tag=openpocket-note-<encoded id> 定位旧推送。
 func (c *HTTPClient) SearchNotes(ctx context.Context, q NotebookQuery) (*NotebookListResponse, error) {
 	return c.SearchNotesProject(ctx, "", q)
 }

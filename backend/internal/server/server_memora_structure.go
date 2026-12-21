@@ -46,7 +46,7 @@ type memoraStructureGroup struct {
 //   - notes：lifecycle=all，按页拉取（单页 100，最多 5 页 / 500 条）；
 //   - notebooks：GET /notebooks；notes 里出现但 notebook 列表没有的 kb_id 也
 //     单独成组（名字回落 kb_id），未归属任何笔记本的笔记归入「未分组」；
-//   - tags/lifecycles：只统计用户可读标签（内部 sync:openpocket:* 过滤）。
+//   - tags/lifecycles：只统计用户可读标签（内部 openpocket / openpocket-note-* / openpocket-hash-* 过滤）。
 func (s *Server) handleMemoraNoteStructure(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeError(w, http.StatusMethodNotAllowed, "GET only")

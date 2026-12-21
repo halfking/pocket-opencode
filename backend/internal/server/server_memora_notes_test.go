@@ -147,6 +147,13 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 		case http.MethodGet:
 			fk.listQ = r.URL.Query()
 			tag := r.URL.Query().Get("tag")
+			// 对齐真实 memora（internal/notebook/service.go）：tag 过滤字面量
+			// 必须匹配 tagPattern，否则 400（冒号等字符会被拒绝）。
+			if tag != "" && !memoraNotebookTagPattern.MatchString(tag) {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":"notebook: invalid tag filter"}`))
+				return
+			}
 			kbID := r.URL.Query().Get("kb_id")
 			life := r.URL.Query().Get("lifecycle")
 			qtext := strings.ToLower(r.URL.Query().Get("q"))
@@ -203,6 +210,14 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 				ChangeReason string   `json:"change_reason"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
+			// 对齐真实 memora normalizeTags：任何非法 tag 整条 400。
+			for _, t := range body.Tags {
+				if t != "" && !memoraNotebookTagPattern.MatchString(t) {
+					w.WriteHeader(http.StatusBadRequest)
+					_, _ = w.Write([]byte(`{"error":"notebook: invalid tag"}`))
+					return
+				}
+			}
 			fk.next++
 			id := "nb_" + strconv.Itoa(fk.next)
 			now := time.Now().UTC().Format(time.RFC3339)
@@ -329,12 +344,18 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 				n.Title = v
 			}
 			if v, ok := body["tags"].([]any); ok {
-				n.Tags = nil
+				nextTags := make([]string, 0, len(v))
 				for _, t := range v {
 					if s, ok := t.(string); ok {
-						n.Tags = append(n.Tags, s)
+						if s != "" && !memoraNotebookTagPattern.MatchString(s) {
+							w.WriteHeader(http.StatusBadRequest)
+							_, _ = w.Write([]byte(`{"error":"notebook: invalid tag"}`))
+							return
+						}
+						nextTags = append(nextTags, s)
 					}
 				}
+				n.Tags = nextTags
 			}
 			n.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 			fk.revisions[id] = append(fk.revisions[id], *n)
@@ -494,7 +515,7 @@ func TestMemoraSyncOneIdempotentCycle(t *testing.T) {
 	if !strings.Contains(up.HTML, "面包") {
 		t.Fatalf("更新后应含新内容: %q", up.HTML)
 	}
-	if !fakeHasTag(up.Tags, "sync:openpocket:note:p1") || !fakeHasTag(up.Tags, "工作") {
+	if !fakeHasTag(up.Tags, "openpocket-note-p1") || !fakeHasTag(up.Tags, "工作") {
 		t.Fatalf("更新应保留/带上定位 tag 与原笔记 tags: %v", up.Tags)
 	}
 	if putBody == nil {
@@ -505,7 +526,7 @@ func TestMemoraSyncOneIdempotentCycle(t *testing.T) {
 	fk.mu.Lock()
 	tagQ := fk.listQ.Get("tag")
 	fk.mu.Unlock()
-	if tagQ != "sync:openpocket:note:p1" {
+	if tagQ != "openpocket-note-p1" {
 		t.Fatalf("定位查询应用 noteTag，got %q", tagQ)
 	}
 }
