@@ -41,7 +41,11 @@ func newRecordingMemora(t *testing.T) (*httptest.Server, *[]recordedReq, *sync.M
 		case strings.HasSuffix(r.URL.Path, "/restore"):
 			_, _ = w.Write([]byte(`{"id":"nb_1","title":"t","revision":3,"etag":"3","restored_from":1}`))
 		case strings.HasSuffix(r.URL.Path, "/notebooks"):
-			_, _ = w.Write([]byte(`{"items":[{"id":"kb-1","name":"工作"}],"total":1}`))
+			if r.Method == http.MethodPost {
+				_, _ = w.Write([]byte(`{"id":"kb-new","name":"手记"}`))
+			} else {
+				_, _ = w.Write([]byte(`{"items":[{"id":"kb-1","name":"工作"}],"total":1}`))
+			}
 		case r.URL.Path == "/api/v2/notebook/notes":
 			_, _ = w.Write([]byte(`{"items":[],"total":0}`))
 		case strings.HasPrefix(r.URL.Path, "/api/v2/notebook/notes/"):
@@ -181,5 +185,24 @@ func TestProjectScopedRequests(t *testing.T) {
 	if got[6].method != http.MethodGet || got[6].path != "/api/memories" ||
 		!strings.Contains(got[6].query, "limit=5") || !strings.Contains(got[6].query, "cursor=abc") {
 		t.Fatalf("ListMemories 请求不符: %+v", got[6])
+	}
+}
+
+func TestCreateNotebookPostsToProject(t *testing.T) {
+	srv, recs, mu := newRecordingMemora(t)
+	c := NewClient(srv.URL, "", "s", "tenant-a", "proj-a", "pocketd", 5*time.Second)
+	nb, err := c.CreateNotebook(context.Background(), "pocket-u-abc", "手记")
+	if err != nil {
+		t.Fatalf("CreateNotebook: %v", err)
+	}
+	if nb.ID != "kb-new" || nb.Name != "手记" {
+		t.Fatalf("CreateNotebook 响应不符: %+v", nb)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	last := (*recs)[len(*recs)-1]
+	if last.method != http.MethodPost || last.path != "/api/v2/notebook/notebooks" ||
+		last.project != "pocket-u-abc" || last.body["name"] != "手记" {
+		t.Fatalf("CreateNotebook 请求不符: %+v", last)
 	}
 }

@@ -47,9 +47,11 @@ appId: com.kaixuan.opencode.pocket
 - takeScreenshot: "notes-memora-00-list"
 
 # 2. 同步到记忆库（本机笔记 → 当前用户的 memora 项目）
+# 断言**成功**文案（「已同步 N 条到记忆库」）；失败文案「同步完成：成功 0 条，
+# 失败 1 条」绝不能被放过——首轮真机 bug 就是被宽泛的 `同步完成` 匹配掩盖的。
 - tapOn: "同步到记忆库"
 - extendedWaitUntil:
-    visible: ".*已同步.*|.*同步完成.*|.*没有可同步的笔记.*|.*同步到记忆库失败.*|.*记忆库未配置.*"
+    visible: ".*已同步 \\d+ 条到记忆库.*"
     timeout: 60000
 - takeScreenshot: "notes-memora-01-sync"
 

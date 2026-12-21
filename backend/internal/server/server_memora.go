@@ -723,12 +723,16 @@ func (s *Server) memoraSyncOne(ctx context.Context, projectID string, n noteRef)
 		// 与前端列表同口径：无标题笔记用正文首行兜底，memora 侧不留「无标题」。
 		title = firstLine(content, 60)
 	}
+	// memora 标题上限 500 runes（超长会 400 拒绝整条）。
+	if runes := []rune(title); len(runes) > 500 {
+		title = string(runes[:500])
+	}
 	hash := memoraSyncHash(title, content)
 	noteTag := memoraSyncNoteTag(n.id)
 	hashTag := memoraSyncHashTag(hash)
 	payload := memora.PushNoteRequest{
-		Title:        title,
-		HTML:         notePlainToHTML(content),
+		Title: title,
+		HTML:  notePlainToHTML(content),
 		// 用户标签按 memora tagPattern 过滤（含冒号/emoji/超长会让整条 400）。
 		Tags:         memoraSyncTags(n.note.Tags, noteTag, hashTag),
 		ChangeReason: memoraSyncChangeReason,
@@ -742,10 +746,23 @@ func (s *Server) memoraSyncOne(ctx context.Context, projectID string, n noteRef)
 	if err != nil {
 		return "failed", n.id, fmt.Errorf("locate previous push: %s", err.Error())
 	}
+	// memora v2 创建笔记强制 kb_id：按需确保用户项目里有默认笔记本。
+	// 放在「定位」之后：skipped 路径不给 memora 增加额外请求。
+	ensureKB := func() error {
+		kbID, kerr := s.userMemoraNotebook(ctx, projectID)
+		if kerr != nil {
+			return kerr
+		}
+		payload.KBID = kbID
+		return nil
+	}
 	if len(found.Items) > 0 {
 		old := found.Items[0]
 		if hasString(old.Tags, hashTag) {
 			return "skipped", old.ID, nil
+		}
+		if err := ensureKB(); err != nil {
+			return "failed", old.ID, err
 		}
 		// 2) 内容有变 ⇒ 就地更新（CAS：If-Match = 列表行的 current_version）。
 		upd, err := s.memora.UpdateNoteProject(ctx, projectID, old.ID, old.CurrentVersion, payload)
@@ -755,6 +772,9 @@ func (s *Server) memoraSyncOne(ctx context.Context, projectID string, n noteRef)
 		return "updated", upd.ID, nil
 	}
 	// 3) 无旧推送 ⇒ 创建。
+	if err := ensureKB(); err != nil {
+		return "failed", n.id, err
+	}
 	created, err := s.memora.PushNoteProject(ctx, projectID, payload)
 	if err != nil {
 		return "failed", n.id, err

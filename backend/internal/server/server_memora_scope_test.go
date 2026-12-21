@@ -150,7 +150,7 @@ func TestMemoraPerUserProjectAndIsolation(t *testing.T) {
 
 	// 4) 笔记详情跨用户 404（此前按 id 透传会读别人的项目）。
 	createdNote, err := srv.memora.PushNoteProject(context.Background(), pidA, memora.PushNoteRequest{
-		Title: "A 的云端笔记", HTML: "<p>只有 A 能看</p>", Tags: []string{"工作"},
+		KBID: "kb-1", Title: "A 的云端笔记", HTML: "<p>只有 A 能看</p>", Tags: []string{"工作"},
 	})
 	if err != nil {
 		t.Fatalf("seed note: %v", err)
@@ -215,7 +215,7 @@ func TestMemoraStructureTreeAggregation(t *testing.T) {
 		t.Fatalf("push n1: %v", err)
 	}
 	n2, err := srv.memora.PushNoteProject(context.Background(), pidA, memora.PushNoteRequest{
-		Title: "周末买菜", HTML: "<p>牛奶</p>", Tags: []string{"生活"},
+		KBID: "kb-1", Title: "周末买菜", HTML: "<p>牛奶</p>", Tags: []string{"生活"},
 	})
 	if err != nil {
 		t.Fatalf("push n2: %v", err)
@@ -227,9 +227,10 @@ func TestMemoraStructureTreeAggregation(t *testing.T) {
 		t.Fatalf("push n3: %v", err)
 	}
 	_ = n3
-	// n2 置 archived（模拟生命周期过滤）。
+	// n2 置 archived 并清空 kb_id（模拟生命周期过滤 + 历史遗留未分组笔记）。
 	fk.mu.Lock()
 	fk.notes[n2.ID].Lifecycle = "archived"
+	fk.notes[n2.ID].KBID = ""
 	fk.mu.Unlock()
 
 	rr := doMemoraReq(t, h, tokenA, http.MethodGet, "/api/memora/notes/structure", "")
@@ -315,7 +316,7 @@ func TestMemoraVersionHistoryDetailRestore(t *testing.T) {
 	pidA := memoraProjectForUser("test-user")
 
 	created, err := srv.memora.PushNoteProject(context.Background(), pidA, memora.PushNoteRequest{
-		Title: "版本笔记", HTML: "<p>第一版</p>", Tags: []string{"工作"},
+		KBID: "kb-1", Title: "版本笔记", HTML: "<p>第一版</p>", Tags: []string{"工作"},
 	})
 	if err != nil {
 		t.Fatalf("create: %v", err)
@@ -393,7 +394,7 @@ func TestMemoraVersionHistoryDetailRestore(t *testing.T) {
 // notesStore 查不到该 id 时用负载兜底（移动端本地加密库的笔记），并复用
 // 同一条 memora notebook 推送管线（内部 source/hash tag + 正文）。
 func TestMemoraInlineNoteFallback(t *testing.T) {
-	up, _ := newFakeNotebookUpstream(t)
+	up, fk := newFakeNotebookUpstream(t)
 	srv, _ := newTestServerWithAuth(t)
 	srv.memora = memora.NewClient(up.URL, "", "secret", "tenant-a", "openpocket", "pocketd", 5*time.Second)
 
@@ -432,6 +433,24 @@ func TestMemoraInlineNoteFallback(t *testing.T) {
 	status, memID, err := srv.memoraSyncOne(context.Background(), pid, noteRef{id: n.ID, note: n})
 	if err != nil || status != "created" || memID == "" {
 		t.Fatalf("inline 笔记应能同步为 memora 笔记: status=%s id=%q err=%v", status, memID, err)
+	}
+	// memora v2 创建强制 kb_id：首次同步应自动创建默认笔记本并带上 kb_id；
+	// 重推（skipped）不再重复建笔记本。
+	fk.mu.Lock()
+	nbPosts := fk.notebookPosts
+	syncedKB := fk.notes[memID].KBID
+	fk.mu.Unlock()
+	if nbPosts != 1 || syncedKB == "" || !fakeValidScopeToken(syncedKB) {
+		t.Fatalf("首次同步应创建 1 个默认笔记本并带合法 kb_id: posts=%d kb=%q", nbPosts, syncedKB)
+	}
+	if status2, _, err2 := srv.memoraSyncOne(context.Background(), pid, noteRef{id: n.ID, note: n}); err2 != nil || status2 != "skipped" {
+		t.Fatalf("重推应 skipped，got %s err=%v", status2, err2)
+	}
+	fk.mu.Lock()
+	nbPosts2 := fk.notebookPosts
+	fk.mu.Unlock()
+	if nbPosts2 != 1 {
+		t.Fatalf("重推不得重复创建笔记本: posts=%d", nbPosts2)
 	}
 
 	// 请求体解析：notes 负载随 noteIds 一起进来。

@@ -69,17 +69,18 @@ func TestMemoraNotebookRoutesRequireAuth(t *testing.T) {
 // 笔记，支持 tag 过滤、If-Match CAS（不匹配回 412 version_conflict），形状
 // 逐字段对齐 memora internal/notebook/handler.go。
 type fakeNotebook struct {
-	mu           sync.Mutex
-	next         int
-	notes        map[string]*fakeNBNote
-	revisions    map[string][]fakeNBNote
-	listQ        url.Values
-	putBody      map[string]any
-	projects     map[string]bool
-	projectPosts int
-	lastProject  string
-	notebooks    []map[string]any
-	memories     []map[string]any
+	mu            sync.Mutex
+	next          int
+	notes         map[string]*fakeNBNote
+	revisions     map[string][]fakeNBNote
+	listQ         url.Values
+	putBody       map[string]any
+	projects      map[string]bool
+	projectPosts  int
+	notebookPosts int
+	lastProject   string
+	notebooks     []map[string]any
+	memories      []map[string]any
 }
 
 type fakeNBNote struct {
@@ -96,6 +97,19 @@ type fakeNBNote struct {
 	CreatedAt      string   `json:"created_at"`
 	UpdatedAt      string   `json:"updated_at"`
 	Removed        bool     `json:"removed"`
+}
+
+// fakeValidScopeToken 对齐 memora internal/notebook/store.go validScopeToken。
+func fakeValidScopeToken(s string) bool {
+	if s == "" || len(s) > 128 {
+		return false
+	}
+	for _, r := range s {
+		if !(r == '_' || r == '-' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
 }
 
 // newFakeNotebookUpstream 起服务。
@@ -136,6 +150,26 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 		fk.mu.Lock()
 		defer fk.mu.Unlock()
 		fk.lastProject = r.Header.Get("X-Project-Id")
+		if r.Method == http.MethodPost {
+			var body struct {
+				Name string `json:"name"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if strings.TrimSpace(body.Name) == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":"notebook: name is required"}`))
+				return
+			}
+			fk.notebookPosts++
+			nb := map[string]any{
+				"id": "kb_fake_" + strconv.Itoa(fk.notebookPosts), "name": body.Name,
+				"created_at": time.Now().UTC().Format(time.RFC3339),
+			}
+			fk.notebooks = append(fk.notebooks, nb)
+			w.WriteHeader(http.StatusCreated)
+			_ = json.NewEncoder(w).Encode(nb)
+			return
+		}
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]any{"items": fk.notebooks, "total": len(fk.notebooks)})
 	})
@@ -217,6 +251,12 @@ func newFakeNotebookUpstream(t *testing.T) (*httptest.Server, *fakeNotebook) {
 					_, _ = w.Write([]byte(`{"error":"notebook: invalid tag"}`))
 					return
 				}
+			}
+			// 对齐真实 memora：创建强制 kb_id（且为合法 scope token）。
+			if !fakeValidScopeToken(body.KBID) {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"error":"notebook: kb_id is required"}`))
+				return
 			}
 			fk.next++
 			id := "nb_" + strconv.Itoa(fk.next)
@@ -630,7 +670,19 @@ func TestMemoraNoteSearchForwarding(t *testing.T) {
 func TestMemoraSyncSourceUpdatedAtRFC3339(t *testing.T) {
 	got := ""
 	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v2/notebook/notebooks", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"id":"kb_z","name":"手记"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"items":[],"total":0}`))
+	})
 	mux.HandleFunc("/api/v2/notebook/notes", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet { // 定位旧推送：无
+			_, _ = w.Write([]byte(`{"items":[],"total":0}`))
+			return
+		}
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		got, _ = body["source_updated_at"].(string)
@@ -661,7 +713,7 @@ func TestMemoraNoteItemDetailPassthrough(t *testing.T) {
 
 	// 造一条：假端是空库，先 POST 再读详情。直接调 handler 没有认证 claims ⇒
 	// uid 回落 "local"，handler 走 userMemoraProject("local") 的派生项目。
-	if _, err := client.PushNoteProject(context.Background(), memoraProjectForUser("local"), memora.PushNoteRequest{Title: "t", HTML: "<p>清单</p>"}); err != nil {
+	if _, err := client.PushNoteProject(context.Background(), memoraProjectForUser("local"), memora.PushNoteRequest{KBID: "kb-1", Title: "t", HTML: "<p>清单</p>"}); err != nil {
 		t.Fatalf("seed push: %v", err)
 	}
 

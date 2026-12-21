@@ -105,10 +105,13 @@ type Server struct {
 	pluginHub          *ws.PluginHub // Plugin/Manager WebSocket Hub
 	upgrader           websocket.Upgrader
 	// Phase 0: 个人助理模块 store 与依赖
-	memora           *memora.HTTPClient // memora 记忆库客户端；nil = 未配置（路由 503）
+	memora *memora.HTTPClient // memora 记忆库客户端；nil = 未配置（路由 503）
 	// memoraProjects 缓存「已确保存在的 per-user memora 项目」（key=projectID），
 	// 避免每次请求都打一次 POST /api/projects。零值可用。
 	memoraProjects sync.Map
+	// memoraNotebooks 缓存「per-user 项目里的默认笔记本 id」（key=projectID）：
+	// memora v2 创建笔记强制 kb_id，同步前需确保该用户项目里有笔记本。零值可用。
+	memoraNotebooks  sync.Map
 	notesStore       *notes.Store
 	pool             *pgxpool.Pool
 	emailStore       *email.Store

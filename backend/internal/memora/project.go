@@ -80,6 +80,23 @@ func (c *HTTPClient) ListNotebooks(ctx context.Context, projectID string) (*Note
 	return &out, nil
 }
 
+// CreateNotebook 在用户项目内新建笔记本（POST /notebooks {name} → 201
+// {id,name,created_at}）。memora v2 创建笔记强制 kb_id 属于某个已存在笔记本。
+func (c *HTTPClient) CreateNotebook(ctx context.Context, projectID, name string) (*NotebookInfo, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, fmt.Errorf("memora: notebook name is required")
+	}
+	var out NotebookInfo
+	if err := c.doV2Project(ctx, projectID, http.MethodPost, notebookBase+"/notebooks", map[string]any{"name": name}, &out, nil); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(out.ID) == "" {
+		return nil, fmt.Errorf("memora: create notebook returned empty id")
+	}
+	return &out, nil
+}
+
 // RevisionSummary 是 GET /notes/:id/history 的单条版本记录
 // （memora handler.NoteHistory 的响应形状）。
 type RevisionSummary struct {

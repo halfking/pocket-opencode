@@ -55,6 +55,44 @@ func (s *Server) userMemoraProject(ctx context.Context, uid string) (string, err
 	return pid, nil
 }
 
+// memoraDefaultNotebookName 是同步笔记落库的默认笔记本名（结构树分组名）。
+// memora v2 创建笔记强制 kb_id 属于某个已存在笔记本：用户项目里没有同名
+// 笔记本时按需创建，并缓存到 s.memoraNotebooks（key=projectID）。
+const memoraDefaultNotebookName = "手记"
+
+// userMemoraNotebook 返回该 pocket 用户在 memora 项目里的默认笔记本 id
+// （kb_id）：先找名为「手记」的笔记本，没有就创建一个；结果缓存。
+func (s *Server) userMemoraNotebook(ctx context.Context, pid string) (string, error) {
+	if v, ok := s.memoraNotebooks.Load(pid); ok {
+		if id, _ := v.(string); id != "" {
+			return id, nil
+		}
+	}
+	if s.memora == nil {
+		return "", fmt.Errorf("%s", memoraDisabledMsg)
+	}
+	list, err := s.memora.ListNotebooks(ctx, pid)
+	if err != nil {
+		return "", fmt.Errorf("list memora notebooks: %w", err)
+	}
+	id := ""
+	for _, nb := range list.Items {
+		if strings.TrimSpace(nb.Name) == memoraDefaultNotebookName && strings.TrimSpace(nb.ID) != "" {
+			id = nb.ID
+			break
+		}
+	}
+	if id == "" {
+		nb, cerr := s.memora.CreateNotebook(ctx, pid, memoraDefaultNotebookName)
+		if cerr != nil {
+			return "", fmt.Errorf("create memora notebook: %w", cerr)
+		}
+		id = nb.ID
+	}
+	s.memoraNotebooks.Store(pid, id)
+	return id, nil
+}
+
 // ─── memora notebook tag 字形契约（2026-12-22 生产实测修正）─────────────
 //
 // memora 的 notebook 面在 internal/notebook/service.go 里用 tagPattern
