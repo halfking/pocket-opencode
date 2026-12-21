@@ -18,9 +18,32 @@ appId: com.kaixuan.opencode.pocket
 
 - tapOn: "笔记|Notes"
 - extendedWaitUntil:
-    visible: ".*记忆库.*|.*全部笔记.*|.*新建笔记.*|.*录音记一笔.*"
+    visible: ".*全部笔记.*|.*新建笔记.*|.*录音记一笔.*|.*解锁本地数据.*"
     timeout: 30000
-- tapOn: "记忆库"
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+- runFlow:
+    when:
+      visible: ".*全部笔记.*"
+    commands:
+      - tapOn: "全部笔记"
+- extendedWaitUntil:
+    visible: ".*同步到记忆库.*|.*打开记忆库.*"
+    timeout: 25000
+# 本机笔记内容已在设备上编辑为 v2：再同步一次让 memora 产生 r2
+- tapOn: "同步到记忆库"
+- extendedWaitUntil:
+    visible: ".*已同步.*|.*同步完成.*|.*同步到记忆库失败.*"
+    timeout: 60000
+- tapOn: "打开记忆库"
 - extendedWaitUntil:
     visible: ".*共 \\d+ 条笔记.*|.*加载记忆库失败.*"
     timeout: 30000

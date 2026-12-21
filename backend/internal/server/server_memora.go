@@ -635,13 +635,8 @@ func (s *Server) memoraSyncResolveNotes(r *http.Request, uid, wsID string, req m
 				continue
 			}
 			ref := noteRef{id: id}
-			if n, err := s.notesStore.GetByIDScoped(ctx, id, uid, wsID); err == nil {
-				ref.note = n
-			} else if c, ok := inline[id]; ok {
-				// 本地优先的移动端笔记不会自动出现在服务端 notesStore；用客户端
-				// 随请求带来的同名负载兜底（仅本请求、仅写入调用者自己的项目）。
-				ref.note = inlineNoteToNote(c)
-			}
+			n, err := s.notesStore.GetByIDScoped(ctx, id, uid, wsID)
+			ref.note = pickSyncNote(id, n, err, inline)
 			full = append(full, ref)
 		}
 		return full, nil
@@ -672,6 +667,20 @@ func (s *Server) memoraSyncResolveNotes(r *http.Request, uid, wsID string, req m
 type noteRef struct {
 	id   string
 	note *notes.Note
+}
+
+// pickSyncNote 决定一条待同步笔记的来源优先级：服务端 notesStore 里存在
+// 归属该用户的笔记时以服务端为准；否则（包括 GetByIDScoped 的「无行」语义
+// `(nil, nil)`——那不是 error！）才用客户端负载兜底。本地优先的移动端笔记
+// 不会自动出现在服务端 notesStore，这一步是它们能被同步到 memora 的关键。
+func pickSyncNote(id string, stored *notes.Note, storeErr error, inline map[string]memoraSyncInlineNote) *notes.Note {
+	if storeErr == nil && stored != nil {
+		return stored
+	}
+	if c, ok := inline[id]; ok {
+		return inlineNoteToNote(c)
+	}
+	return nil
 }
 
 // inlineNoteToNote 把客户端随请求携带的本机笔记负载转成 notes.Note 形状，

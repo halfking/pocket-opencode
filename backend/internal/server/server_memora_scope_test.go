@@ -11,6 +11,7 @@ import (
 
 	"github.com/halfking/pocket-opencode/backend/internal/auth"
 	"github.com/halfking/pocket-opencode/backend/internal/memora"
+	"github.com/halfking/pocket-opencode/backend/internal/notes"
 )
 
 // ─── per-user 项目作用域 ───────────────────────────────────────────────────
@@ -410,6 +411,21 @@ func TestMemoraInlineNoteFallback(t *testing.T) {
 	}
 	if n.Tags != `["工作"]` {
 		t.Fatalf("tags 应序列化为 JSON 数组，got %q", n.Tags)
+	}
+
+	// GetByIDScoped 查无此行时返回 (nil, nil)：必须能落到客户端负载兜底。
+	inlineMap := map[string]memoraSyncInlineNote{"local-note-1": c}
+	picked := pickSyncNote("local-note-1", nil, nil, inlineMap)
+	if picked == nil || picked.ID != "local-note-1" {
+		t.Fatalf("store 查无（nil,nil）应回落到客户端负载，got %+v", picked)
+	}
+	// 服务端有归属笔记时以服务端为准（客户端负载不得覆盖服务端正文）。
+	stored := &notes.Note{ID: "local-note-1", Title: "服务端标题", Content: "服务端正文"}
+	if got := pickSyncNote("local-note-1", stored, nil, inlineMap); got != stored {
+		t.Fatalf("服务端有笔记时应优先服务端，got %+v", got)
+	}
+	if got := pickSyncNote("other-id", nil, nil, inlineMap); got != nil {
+		t.Fatalf("无服务端行且无客户端负载应为 nil，got %+v", got)
 	}
 
 	pid := memoraProjectForUser("test-user")
