@@ -1,0 +1,55 @@
+# Maestro 真机功能流 · 记忆库版本管理（历史版本预览 → 恢复到旧版本）
+#
+# 前置：
+#   · 已跑过 .maestro/notes-memora.yaml（笔记已同步为 r1）
+#   · 服务端笔记内容已更新为 v2 且再次同步（记忆库笔记当前为 r2、历史含 r1/r2）
+#   · 走 scripts/maestro-run.mjs 启动（preflight 登录 + 解锁，起点 #/ai）
+#
+# 覆盖：
+#   ① 笔记详情显示更新后的正文（r2）
+#   ② 版本历史列出 r1
+#   ③ 点 r1 预览历史版本（banner「正在查看历史版本 r1」+ 旧正文）
+#   ④ 两步确认恢复到 r1，生成新 revision（toast「已恢复到 r1（新版本 rN）」）
+appId: com.kaixuan.opencode.pocket
+---
+- extendedWaitUntil:
+    visible: ".*打开菜单.*|.*Open menu.*"
+    timeout: 60000
+
+- tapOn: "笔记|Notes"
+- extendedWaitUntil:
+    visible: ".*记忆库.*|.*全部笔记.*|.*新建笔记.*|.*录音记一笔.*"
+    timeout: 30000
+- tapOn: "记忆库"
+- extendedWaitUntil:
+    visible: ".*共 \\d+ 条笔记.*|.*加载记忆库失败.*"
+    timeout: 30000
+- assertVisible: ".*MaestroMemoraNote.*"
+
+- tapOn: ".*MaestroMemoraNote.*"
+- extendedWaitUntil:
+    visible: ".*定位：.*|.*加载笔记详情失败.*"
+    timeout: 20000
+- assertVisible: ".*memora structure search history restore v2.*"
+- takeScreenshot: "notes-memora-07-detail-v2"
+
+- tapOn: "版本历史"
+- extendedWaitUntil:
+    visible: ".*还没有历史版本.*|.*加载版本历史失败.*|.*r1.*"
+    timeout: 15000
+- tapOn: ".*r1.*"
+- extendedWaitUntil:
+    visible: ".*正在查看历史版本 r1.*"
+    timeout: 15000
+- assertVisible: ".*恢复到此版本.*"
+- takeScreenshot: "notes-memora-08-history-preview"
+
+- tapOn: "恢复到此版本"
+- extendedWaitUntil:
+    visible: ".*确认恢复到 r1.*"
+    timeout: 10000
+- tapOn: ".*确认恢复到 r1.*"
+- extendedWaitUntil:
+    visible: ".*已恢复到 r1.*|.*恢复失败.*|.*恢复.*失败.*"
+    timeout: 30000
+- takeScreenshot: "notes-memora-09-restored"

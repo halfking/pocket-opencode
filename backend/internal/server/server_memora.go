@@ -521,6 +521,21 @@ type memoraSyncRequest struct {
 	All     bool     `json:"all"`
 	Domain  string   `json:"domain"`
 	Limit   int      `json:"limit"`
+	// Notes 是客户端随请求携带的本机笔记负载（移动端本地加密库里的笔记
+	// 不一定存在于服务端 notesStore）。服务端能按 id 查到归属笔记时以
+	// notesStore 为准；查不到时用这里的负载兜底（仍只写入调用者自己的
+	// memora 项目，归属由 JWT 决定，不信任 body 里的 userId/workspaceId）。
+	Notes []memoraSyncInlineNote `json:"notes"`
+}
+
+// memoraSyncInlineNote 是客户端本机笔记的可同步子集。
+type memoraSyncInlineNote struct {
+	ID        string   `json:"id"`
+	Title     string   `json:"title"`
+	Content   string   `json:"content"`
+	Tags      []string `json:"tags"`
+	Domain    string   `json:"domain"`
+	UpdatedAt int64    `json:"updatedAt"`
 }
 
 // memoraSyncResult 是单条笔记的同步结论。
@@ -607,6 +622,12 @@ func (s *Server) memoraSyncResolveNotes(r *http.Request, uid, wsID string, req m
 		if len(req.NoteIDs) > memoraSyncBatchLimit {
 			return nil, fmt.Errorf("too many noteIds (max %d per sync)", memoraSyncBatchLimit)
 		}
+		inline := make(map[string]memoraSyncInlineNote, len(req.Notes))
+		for _, n := range req.Notes {
+			if id := strings.TrimSpace(n.ID); id != "" {
+				inline[id] = n
+			}
+		}
 		full := make([]noteRef, 0, len(req.NoteIDs))
 		for _, id := range req.NoteIDs {
 			id = strings.TrimSpace(id)
@@ -616,6 +637,10 @@ func (s *Server) memoraSyncResolveNotes(r *http.Request, uid, wsID string, req m
 			ref := noteRef{id: id}
 			if n, err := s.notesStore.GetByIDScoped(ctx, id, uid, wsID); err == nil {
 				ref.note = n
+			} else if c, ok := inline[id]; ok {
+				// 本地优先的移动端笔记不会自动出现在服务端 notesStore；用客户端
+				// 随请求带来的同名负载兜底（仅本请求、仅写入调用者自己的项目）。
+				ref.note = inlineNoteToNote(c)
 			}
 			full = append(full, ref)
 		}
@@ -647,6 +672,30 @@ func (s *Server) memoraSyncResolveNotes(r *http.Request, uid, wsID string, req m
 type noteRef struct {
 	id   string
 	note *notes.Note
+}
+
+// inlineNoteToNote 把客户端随请求携带的本机笔记负载转成 notes.Note 形状，
+// 供 memoraSyncOne 复用同一条「标题/内容/标签 → PushNoteRequest」管线。
+func inlineNoteToNote(c memoraSyncInlineNote) *notes.Note {
+	tags := ""
+	if len(c.Tags) > 0 {
+		if b, err := json.Marshal(c.Tags); err == nil {
+			tags = string(b)
+		}
+	}
+	ts := c.UpdatedAt
+	if ts > 1e12 { // 客户端毫秒时间戳归一化到秒（与服务端 notes.UpdatedAt 口径一致）
+		ts /= 1000
+	}
+	return &notes.Note{
+		ID:        strings.TrimSpace(c.ID),
+		Title:     c.Title,
+		Content:   c.Content,
+		Snippet:   c.Content,
+		Tags:      tags,
+		Domain:    c.Domain,
+		UpdatedAt: ts,
+	}
 }
 
 // memoraSyncOne 推送/更新/跳过单条（限定在 projectID 对应的用户项目内）。

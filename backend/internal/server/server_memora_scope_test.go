@@ -387,3 +387,52 @@ func TestMemoraVersionHistoryDetailRestore(t *testing.T) {
 		t.Fatalf("缺 targetRevision 应 400，got %d", rr.Code)
 	}
 }
+
+// TestMemoraInlineNoteFallback 客户端随 sync 请求携带本机笔记负载：服务端
+// notesStore 查不到该 id 时用负载兜底（移动端本地加密库的笔记），并复用
+// 同一条 memora notebook 推送管线（内部 source/hash tag + 正文）。
+func TestMemoraInlineNoteFallback(t *testing.T) {
+	up, _ := newFakeNotebookUpstream(t)
+	srv, _ := newTestServerWithAuth(t)
+	srv.memora = memora.NewClient(up.URL, "", "secret", "tenant-a", "openpocket", "pocketd", 5*time.Second)
+
+	c := memoraSyncInlineNote{
+		ID:        " local-note-1 ",
+		Title:     "本机笔记",
+		Content:   "只有设备本地有的正文",
+		Tags:      []string{"工作"},
+		Domain:    "work",
+		UpdatedAt: 1766000000000, // 毫秒 → 秒
+	}
+	n := inlineNoteToNote(c)
+	if n.ID != "local-note-1" || n.Content != "只有设备本地有的正文" || n.UpdatedAt != 1766000000 {
+		t.Fatalf("inlineNoteToNote 归一化不符: %+v", n)
+	}
+	if n.Tags != `["工作"]` {
+		t.Fatalf("tags 应序列化为 JSON 数组，got %q", n.Tags)
+	}
+
+	pid := memoraProjectForUser("test-user")
+	status, memID, err := srv.memoraSyncOne(context.Background(), pid, noteRef{id: n.ID, note: n})
+	if err != nil || status != "created" || memID == "" {
+		t.Fatalf("inline 笔记应能同步为 memora 笔记: status=%s id=%q err=%v", status, memID, err)
+	}
+
+	// 请求体解析：notes 负载随 noteIds 一起进来。
+	var req memoraSyncRequest
+	raw := `{"noteIds":["local-note-1"],"notes":[{"id":"local-note-1","title":"本机笔记","content":"只有设备本地有的正文","tags":["工作"],"updatedAt":1766000000000}]}`
+	if err := json.Unmarshal([]byte(raw), &req); err != nil {
+		t.Fatalf("sync 请求体应可解析 notes: %v", err)
+	}
+	if len(req.Notes) != 1 || req.Notes[0].ID != "local-note-1" || req.Notes[0].Content == "" {
+		t.Fatalf("notes 负载解析不符: %+v", req.Notes)
+	}
+	// 空正文的 inline 笔记应 failed（不把空笔记推进 memora）。
+	empty := inlineNoteToNote(memoraSyncInlineNote{ID: "local-empty", Content: "   "})
+	status, _, err = srv.memoraSyncOne(context.Background(), pid, noteRef{id: empty.ID, note: empty})
+	if status != "failed" || err == nil || !strings.Contains(err.Error(), "no content") {
+		t.Fatalf("空正文 inline 笔记应 failed，got %s err=%v", status, err)
+	}
+	// 注：srv.notesStore 仍为 nil 的路径（not found on server）保持既有语义；
+	// 本用例直接验证 fallback 转换与同步管线，不和 notesStore 行为混淆。
+}

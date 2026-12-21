@@ -97,6 +97,18 @@ export interface MemoraSyncPayload {
   domain?: string
   /** all=true 时的条数上限（服务端上限 100）。 */
   limit?: number
+  /**
+   * 本机笔记负载（移动端本地加密库里的笔记不在服务端 notesStore）。
+   * 服务端能按 noteId 查到归属笔记时以服务端为准，查不到时用这里的负载兜底。
+   */
+  notes?: Array<{
+    id: string
+    title?: string | null
+    content: string
+    tags?: string[] | null
+    domain?: string | null
+    updatedAt?: number
+  }>
 }
 
 /** 结构树里的标签计数。 */

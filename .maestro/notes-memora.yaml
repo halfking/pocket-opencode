@@ -1,0 +1,99 @@
+# Maestro 真机功能流 · 记忆库（memora 笔记结构 / 检索定位 / 版本历史 / 记忆分区）
+#
+# 前置：
+#   · 生产基线 APK（VITE_API_BASE=https://openpocket.itestu.cn）已安装并登录
+#   · 本机笔记里已有一条标题为 MaestroMemoraNote 的笔记（由 devices fixture 创建）
+#   · 走 scripts/maestro-run.mjs 启动：preflight 会 CDP 登录 + 解锁本地库，
+#     并把起点复位到 #/ai（flow 从稳定锚点「打开菜单」开始）。
+#
+# 覆盖：
+#   ① 笔记 Hub/列表里的记忆库入口可达（打开记忆库）
+#   ② 本机笔记 → 同步到记忆库（按当前用户项目隔离）
+#   ③ 记忆库结构树：笔记本分组 + 笔记可见
+#   ④ 关键词检索定位：搜索结果命中
+#   ⑤ 详情：定位面包屑 + 正文 + 来源本机笔记入口
+#   ⑥ 版本历史面板展开
+#   ⑦ 记忆分区 tab 可达（列表/空态均算通过）
+appId: com.kaixuan.opencode.pocket
+---
+# 0. 前置：preflight 已登录并解锁，停在 #/ai
+- extendedWaitUntil:
+    visible: ".*打开菜单.*|.*Open menu.*"
+    timeout: 60000
+
+# 1. 进入笔记 tab（Hub），再进「全部笔记」列表
+- tapOn: "笔记|Notes"
+- extendedWaitUntil:
+    visible: ".*全部笔记.*|.*记忆库.*|.*新建笔记.*|.*录音记一笔.*|.*解锁本地数据.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+- runFlow:
+    when:
+      visible: ".*全部笔记.*"
+    commands:
+      - tapOn: "全部笔记"
+- extendedWaitUntil:
+    visible: ".*MaestroMemoraNote.*|.*同步到记忆库.*|.*还没有笔记.*"
+    timeout: 25000
+- takeScreenshot: "notes-memora-00-list"
+
+# 2. 同步到记忆库（本机笔记 → 当前用户的 memora 项目）
+- tapOn: "同步到记忆库"
+- extendedWaitUntil:
+    visible: ".*已同步.*|.*同步完成.*|.*没有可同步的笔记.*|.*同步到记忆库失败.*|.*记忆库未配置.*"
+    timeout: 60000
+- takeScreenshot: "notes-memora-01-sync"
+
+# 3. 打开记忆库：结构树（笔记本分组 → 笔记）
+- tapOn: "打开记忆库"
+- extendedWaitUntil:
+    visible: ".*共 \\d+ 条笔记.*|.*记忆库里还没有笔记.*|.*加载记忆库失败.*"
+    timeout: 30000
+- assertVisible: ".*MaestroMemoraNote.*"
+- takeScreenshot: "notes-memora-02-tree"
+
+# 4. 关键词检索定位
+- tapOn: ".*搜索云端笔记标题或正文.*"
+- inputText: "MaestroMemora"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".*搜索结果 \\d+ 条.*"
+    timeout: 25000
+- assertVisible: ".*MaestroMemoraNote.*"
+- takeScreenshot: "notes-memora-03-search"
+
+# 5. 详情：定位面包屑 + 正文 + 来源本机笔记入口
+- tapOn: ".*MaestroMemoraNote.*"
+- extendedWaitUntil:
+    visible: ".*定位：.*|.*加载笔记详情失败.*"
+    timeout: 20000
+- assertVisible: ".*定位：.*"
+- assertVisible: ".*memora structure search history restore.*"
+- takeScreenshot: "notes-memora-04-detail"
+
+# 6. 版本历史面板（首次同步至少有 r1）
+- tapOn: "版本历史"
+- extendedWaitUntil:
+    visible: ".*版本历史.*|.*还没有历史版本.*|.*加载版本历史失败.*"
+    timeout: 15000
+- takeScreenshot: "notes-memora-05-history"
+
+# 7. 返回列表 → 记忆分区 tab
+- tapOn: "返回笔记列表"
+- extendedWaitUntil:
+    visible: ".*共 \\d+ 条笔记.*"
+    timeout: 15000
+- tapOn: "^记忆$"
+- extendedWaitUntil:
+    visible: ".*共 \\d+ 条记忆.*|.*还没有记忆条目.*|.*加载.*失败.*"
+    timeout: 20000
+- takeScreenshot: "notes-memora-06-memories"

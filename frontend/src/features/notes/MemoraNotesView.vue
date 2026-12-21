@@ -152,6 +152,7 @@
             type="search"
             enterkeyhint="search"
             :placeholder="t('memoraNotes.searchPlaceholder')"
+            :aria-label="t('memoraNotes.searchPlaceholder')"
             data-testid="memora-note-search-input"
           />
           <button class="btn primary" type="submit" data-testid="memora-note-search-btn">
@@ -337,6 +338,7 @@
             type="search"
             enterkeyhint="search"
             :placeholder="t('memoraNotes.memorySearchPlaceholder')"
+            :aria-label="t('memoraNotes.memorySearchPlaceholder')"
             data-testid="memora-memory-search-input"
           />
           <button class="btn primary" type="submit" data-testid="memora-memory-search-btn">

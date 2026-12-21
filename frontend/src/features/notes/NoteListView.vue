@@ -590,8 +590,19 @@ async function syncToMemora() {
     let skipped = 0
     for (let i = 0; i < ids.length; i += MEMORA_SYNC_CHUNK) {
       const chunk = ids.slice(i, i + MEMORA_SYNC_CHUNK)
+      const chunkNotes = filteredNotes.value.slice(i, i + MEMORA_SYNC_CHUNK)
       syncProgress.value = `正在同步 ${i + 1}/${ids.length} …`
-      const res = await memoraNotesApi.sync({ noteIds: chunk })
+      const res = await memoraNotesApi.sync({
+        noteIds: chunk,
+        notes: chunkNotes.map((n) => ({
+          id: n.id,
+          title: n.title ?? '',
+          content: n.content || n.summary || '',
+          tags: n.tags ?? null,
+          domain: n.domain ?? null,
+          updatedAt: n.updatedAt,
+        })),
+      })
       failed += res.failed
       created += res.created
       updated += res.updated
