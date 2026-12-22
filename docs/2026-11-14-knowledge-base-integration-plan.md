@@ -361,8 +361,8 @@ GET    /api/notes                        // 增强查询（支持 notebook_id, t
 POST   /api/notes/:id/links              // 创建笔记关联
 DELETE /api/note-links/:id               // 删除关联
 GET    /api/notes/:id/related            // 获取相关笔记（AI + 手动链接）
-GET    /api/notes/:id/versions           // 版本历史
-POST   /api/notes/:id/revert/:version    // 恢复到某版本
+GET    /api/memora/notes/:id/history       // 版本历史（2026-12-22 已落地）
+POST   /api/memora/notes/:id/restore      // 恢复到某版本（body: targetRevision / baseVersion）
 
 // Unified Search API
 GET    /api/knowledge/search             // 统一搜索（notes + memora + emails + meetings）

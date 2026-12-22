@@ -85,8 +85,9 @@ POCKET_MEMORA_V2_JWT_SCOPE: "notebook.read notebook.write"
 > | `POCKET_MEMORA_PROJECT_ID` | `default` | memora 库里没有这个 project，也没有 `pocketd` 这个 owner | 密钥、issuer 都对之后仍 → 403 `project_forbidden / project_not_found` |
 >
 > 正确做法：密钥取 memora 进程实际加载的 `JWT_SECRET`；issuer 配成 memora 侧的
-> `MEMORA_V2_JWT_ISSUER`；project 用库里真实存在且 `owner = POCKET_MEMORA_USER_ID`
-> 的那一个（其它服务都是「专用 project + 专用 owner」，如 `agent-companion/acc-system`）。
+> `MEMORA_V2_JWT_ISSUER`；project 由 pocketd 按用户派生并按需创建
+> （`pocket-u-<sha256(uid)[:20]>`，见 `backend/internal/server/server_memora_scope.go`），
+> `POCKET_MEMORA_PROJECT_ID` 仅作回落默认值，不再要求预先在库里存在。
 > 验收口径：`GET /api/memora/status` 必须 `reachable=true` **且** `v2.ok=true`。
 >
 > 另：本节原先明文提交了 `POCKET_ACC_CONTROL_SECRET` 与 `POCKET_MEMORA_JWT_SECRET`
