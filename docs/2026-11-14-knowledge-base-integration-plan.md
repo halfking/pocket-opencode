@@ -357,7 +357,7 @@ DELETE /api/notebooks/:id                // 删除笔记本
 GET    /api/notebooks/:id/notes          // 笔记本内的笔记
 
 // Enhanced Notes API
-GET    /api/notes                        // 增强查询（支持 notebook_id, tags[], dateRange）
+GET    /api/notes                        // 已落地：支持 notebook_id 与 domain（tags[] / dateRange 尚未接线）
 POST   /api/notes/:id/links              // 创建笔记关联
 DELETE /api/note-links/:id               // 删除关联
 GET    /api/notes/:id/related            // 获取相关笔记（AI + 手动链接）
