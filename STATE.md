@@ -18,7 +18,7 @@
 ```
 project: pocket-opencode
 branch: main
-last commit: 88ab613c（2026-12-23）
+last commit: 9a1e6b8b（2026-12-24）
 commits this session: 59（+21 至 8842bb81，2026-11-04 审计补记）
 docs: 37 + 6 handoff
 scripts: 453（2026-10-31 实测；本轮删除 14 个一次性脚本，净增 31 个审计/探针工具）

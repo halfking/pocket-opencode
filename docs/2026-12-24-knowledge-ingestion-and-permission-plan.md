@@ -2,7 +2,7 @@
 
 日期：2026-12-24
 范围：openpocket（pocketd + 前端）、memora（知识库后端）
-状态：**方案稿，未实施**（本文所有现状结论来自对仓库源码与 211 生产环境的只读核查；未做写操作验证的部分已显式标注「未验证」）
+状态：**方案稿，未实施**（本文所有现状结论来自对仓库源码与 211 生产环境的只读核查；未做写操作验证的部分已显式标注「未验证」）★ 2026-12-25 订正：原写「方案稿，未实施」——同仓 `fd3536de`（2026-12-24）已实施 Phase 1a / 1b 的 openpocket 侧：pocketd 透传 `GET/POST /api/memora/link-ingest/jobs`、消息沉淀 worker 与 `GET/PUT /api/kb-ingest/settings` / `GET /api/kb-ingest/status` / `POST /api/kb-ingest/clear`、前端链接解析浮层与设置页「消息沉淀」section（真机 flow `.maestro/phase1-kb-ingest.yaml`，提交 `9a1e6b8b`）；memora 侧与 Phase 1c 不在本仓。§1 为实施前的只读现状核查，§2 / §3 / §4 为方案原文，实施口径以代码为准。
 
 ---
 
@@ -152,7 +152,7 @@ CREATE INDEX IF NOT EXISTS idx_link_ingest_due
    { "created": 2, "updated": 2, "removed_total": 0,
      "link_ingest": { "queued": 17, "deduped": 3, "skipped": 14, "job_ids": [...] } }
    ```
-   新增/扩展查询端点：`GET /api/v2/notebook/link-ingest/jobs?kb_id=...&state=...&limit=...`（ProjectScope+ProjectAuthz read）返回任务列表与失败摘要；pocketd 透传为 `GET /api/memora/bookmarks/link-jobs`（per-user project）。
+   新增/扩展查询端点：`GET /api/v2/notebook/link-ingest/jobs?kb_id=...&state=...&limit=...`（ProjectScope+ProjectAuthz read）返回任务列表与失败摘要；pocketd 透传为 `GET /api/memora/link-ingest/jobs`（per-user project）。★ 2026-12-25 订正：原写 `/api/memora/bookmarks/link-jobs`——实测路由为 `/api/memora/link-ingest/jobs`（`backend/internal/server/server.go:895`），旧路径不存在。
 8. **可选**：单 URL 手动补抓 `POST /api/v2/notebook/link-ingest/jobs`（body `{url, kb_id?}`），复用同一入队/抓取管道（这正是将来把 `KBImportURL` stub 落地的位置）。
 
 ### 2.5 安全与限制（SSRF 防护清单）
@@ -189,7 +189,7 @@ CREATE INDEX IF NOT EXISTS idx_link_ingest_due
 
 ### 2.8 扩展边界
 
-- **RSS 收藏**：若「收藏的链接」包含 RSS 详情页「已收藏」条目，可复用同一 `notebook_link_ingest_jobs`（`source='rss-starred'`），入队由 pocketd 在收藏动作时调用 memora 的单 URL 入队端点（`POST /api/memora/bookmarks/link-jobs` 透传）。本期建议先覆盖浏览器书签，RSS 收藏作为开关/二期（见 §7 决策点 1）。
+- **RSS 收藏**：若「收藏的链接」包含 RSS 详情页「已收藏」条目，可复用同一 `notebook_link_ingest_jobs`（`source='rss-starred'`），入队由 pocketd 在收藏动作时调用 memora 的单 URL 入队端点（`POST /api/memora/link-ingest/jobs` 透传）★ 2026-12-25 订正：原写 `/api/memora/bookmarks/link-jobs`——实测路由为 `/api/memora/link-ingest/jobs`（`backend/internal/server/server.go:895`）。本期建议先覆盖浏览器书签，RSS 收藏作为开关/二期（见 §7 决策点 1）。
 - **手动输入 URL**：单 URL 入队端点同时可替换 `KBImportURL` stub 的实现（当前 stub 见 §1.1）。
 
 ### 2.9 验收标准（Phase 1）
@@ -289,10 +289,10 @@ CREATE INDEX IF NOT EXISTS idx_kb_ingest_due ON kb_ingest_jobs(state, next_attem
 
 ### 3.6 开关、范围与敏感过滤
 
-- **每用户设置**（新增 `GET/PUT /api/settings/kb-ingest` 或复用现有设置存储）：
+- **每用户设置**（新增 `GET/PUT /api/kb-ingest/settings` 或复用现有设置存储）：★ 2026-12-25 订正：原写 `/api/settings/kb-ingest`——Phase 1b 实施端点为 `/api/kb-ingest/settings`（`backend/internal/server/server.go:897`）。
   - `enabled`（总开关，默认建议 **关** 或 **仅元数据** 二选一，需拍板见 §7）；
-  - `sources`: `{email: bool, rss: bool, notification: bool}`；
-  - `email_body`: `metadata | cached_body | fetch_body`（默认 `metadata` 或 `cached_body`，需拍板）；
+  - `sources`: `{email: bool, rss: bool, notification: bool}`；★ 2026-12-25 订正：Phase 1b 实施为三个平铺字段 `email_enabled` / `rss_enabled` / `notification_enabled`（`backend/internal/kbingest/store.go` 的 `Settings`）。
+  - `email_body`: `metadata | cached_body | fetch_body`（默认 `metadata` 或 `cached_body`，需拍板）；★ 2026-12-25 订正：Phase 1b 实施只支持 `cached_body` / `metadata` 两值（无 `fetch_body`），默认 `cached_body`（`kbingest.DefaultSettings()`）。
   - `backfill_days`（回填窗口，如 30/90/all；超窗不回填）；
   - `exclude_sender_domains` / `exclude_kinds`；
 - **敏感过滤**：默认不沉淀/仅元数据的模式：验证码/OTP（主题或正文命中正则如 `验证码|OTP|verification code|password reset|密码重置`）、银行/支付校验类；用户可配置；命中时只写标题+来源链接+「敏感内容未入库」，不写正文；日志不打印正文；

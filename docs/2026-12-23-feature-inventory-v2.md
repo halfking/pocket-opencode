@@ -9,9 +9,9 @@
 
 | # | 结论 | 类别 | 证据 |
 |---|---|---|---|
-| 1 | 底部导航现为 4 tab：首页 `/ai`（TasksView）、笔记 `/notes`、消息 `/messages`、更多 `/more`；`/` 重定向 `/ai` | 事实 | `frontend/src/app/router-mobile.ts:80,84,132,320,905`；`frontend/src/components/BottomNav.vue:101` |
-| 2 | 当前首屏（`/ai`）是任务指挥中心；截图可见两行筛选 chips、ACC 生态/历史两张常驻卡片，第一波信息量偏重 | 事实 | `frontend/src/features/tasks/TasksView.vue:202,257,359-390`；本地渲染截图 `/tmp/pocket-before-ai.png` |
-| 3 | 当前消息页首屏有两层控制（时间线/日历分段 + 全部/邮件/订阅/任务 chips）+ 两个顶栏动作 | 事实 | `frontend/src/features/messages/MessagesHubView.vue:91-124` |
+| 1 | 底部导航现为 4 tab：消息 `/messages`、任务 `/tasks`、知识 `/notes`、更多 `/more`；`/` 重定向 `/messages`，旧一级入口 `/ai` 兼容重定向到 `/tasks` | 事实 | `frontend/src/app/router-mobile.ts:81-88,91-95,139-143,434-438`；`frontend/src/components/BottomNav.vue:100-105` |
+| 2 | 当前首屏（`/messages`）是消息中心：页首概览 hero + 快速检索 + 6 个分类 chips + 一条统一时间线常驻首屏 | 事实 | `frontend/src/app/router-mobile.ts:81-82,91-95`；`frontend/src/features/messages/MessagesHubView.vue:87-95,97-150` |
+| 3 | 当前消息页首屏常驻「概览 hero + 快速检索 + 6 个分类 chips（全部/未读/重要/邮件/订阅/任务）」+ 统一时间线；查看方式（时间线/日历）与来源筛选收进顶栏「筛选与视图」面板 | 事实 | `frontend/src/features/messages/MessagesHubView.vue:64-83,97-150,629-636` |
 | 4 | 笔记与知识库是两条并存的线：本地笔记 `/notes`（NotesHubView）与 memora 记忆库 `/notes/memora`（MemoraNotesView）；`/knowledge` 页面存在但无导航入口 | 事实 | `frontend/src/app/router-mobile.ts:132-147`；`frontend/src/features/knowledge/routes.ts`；`/knowledge` 路由存在（router-mobile.ts:305 + features/knowledge/routes.ts），但底栏与「更多」宫格均无入口，仅 /knowledge 子页之间互相跳转（`grep -rn "router.push('/knowledge" frontend/src` 命中 NoteDetailPage.vue / NotebookDetailPage.vue / components/knowledge/*） |
 | 5 | 211 生产 pocketd 已是 Casdoor-only 配置（`POCKET_CASDOOR_*` 齐备，org=redclaw，application=openpocket，endpoint=https://auth.itestu.cn） | 事实 | 211 `docker inspect opencode-pocket-pocketd` 环境键；`POCKET_CASDOOR_*` |
 | 6 | 211 生产登录链路后端可达：`/api/auth/sso/status` → `{"enabled":true,"mode":"oidc"}`；`/api/auth/sso/login` 返回 `auth.itestu.cn/login/oauth/authorize?...`；`sso/direct-login` 用错误口令返回 Casdoor 的 401 rejected | 事实 | 2026-12-23 只读 curl 探测（见 §6 证据） |
@@ -20,6 +20,8 @@
 | 9 | 因此生产 Web 用户当前**看不到**本仓 12-22 新增的记忆库/版本历史界面 | 推断（由 7+8 推出） | 生产 HTML 引用的是旧 bundle |
 | 10 | 登录系统「后端接线」已通，但基线采集时**用真实 Casdoor 账号完成一次成功登录**未验证（无可用账号口令，未伪造）（后续真机已补验：真实账号经 `direct-login` 登录成功并落地解锁屏→消息页，见 §6） | 未验证 → 已补验（真机） | 基线时只在 authorize 跳转与 401 分支取得证据；补验见 §6 真机 Maestro |
 | 11 | memora 生产连通在 2026-12-05 审计曾 15/15 PASS；本轮新增的 per-user 项目隔离未在生产以真实会话复测 | 未验证 | `docs/audits/2026-12-05-upstream-wiring-critical-audit.md` §6 |
+
+> ★ 2026-12-25 订正：第 1 / 2 / 3 行原为 2026-12-23 IA 重排前的采集值（底部导航含「首页 `/ai`」、首屏为任务指挥中心、消息页首屏两层控制），已按 HEAD `9a1e6b8b` 回填当前事实；重排后的目标形态与落地证据见 §2、§6 与 [UI 规范 11](UI规范/11-第一波极简与二次展开.md)。
 
 > 结论：本轮不需要重写认证或 memora 客户端；需要做的是 **信息架构与 UI 重排 + 把新前端真正部署到 211（k3s Web）+ 对登录/memora 做可复现的验证**。
 
