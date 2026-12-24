@@ -34,6 +34,7 @@ import (
 	"github.com/halfking/pocket-opencode/backend/internal/finance"
 	"github.com/halfking/pocket-opencode/backend/internal/flashcards"
 	"github.com/halfking/pocket-opencode/backend/internal/identity"
+	"github.com/halfking/pocket-opencode/backend/internal/kbingest"
 	"github.com/halfking/pocket-opencode/backend/internal/kxmemory"
 	"github.com/halfking/pocket-opencode/backend/internal/learning"
 	"github.com/halfking/pocket-opencode/backend/internal/learning/sources"
@@ -1357,6 +1358,20 @@ func main() {
 				}
 			}
 			log.Println("Notification Center enabled (inbox + rules + WS foreground push)")
+		}
+	}
+
+	// ---- 消息沉淀（Phase 1b：邮件 / RSS / 通知 → memora 个人知识库）----
+	// 必须在 migLock.Release 之前建表；worker 只在 memora 已配置时启动
+	// （未配置时 /api/kb-ingest/* 的设置/状态端点仍可用）。
+	if pool != nil {
+		if kbStore, err := kbingest.NewStore(pool); err != nil {
+			logging.Warnf("WARN: kb ingest store init failed: %v", err)
+		} else {
+			srv.SetKBIngestStore(kbStore)
+			if stop := srv.StartKBIngestWorker(context.Background(), kbStore); stop != nil {
+				defer stop()
+			}
 		}
 	}
 

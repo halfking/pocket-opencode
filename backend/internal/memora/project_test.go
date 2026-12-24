@@ -206,3 +206,54 @@ func TestCreateNotebookPostsToProject(t *testing.T) {
 		t.Fatalf("CreateNotebook 请求不符: %+v", last)
 	}
 }
+
+func TestTrashAndArchiveNoteProject(t *testing.T) {
+	srv, recs, mu := newRecordingMemora(t)
+	c := NewClientV2(srv.URL, "", "secret", "t", "base", "pocketd", "", "", "", 3*time.Second)
+	ctx := context.Background()
+	if err := c.TrashNoteProject(ctx, "pocket-u-1", "nb-trash"); err != nil {
+		t.Fatalf("TrashNoteProject: %v", err)
+	}
+	if err := c.ArchiveNoteProject(ctx, "pocket-u-1", "nb-arch"); err != nil {
+		t.Fatalf("ArchiveNoteProject: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(*recs) != 2 {
+		t.Fatalf("recorded %d requests, want 2", len(*recs))
+	}
+	r0, r1 := (*recs)[0], (*recs)[1]
+	if r0.method != http.MethodPost || r0.path != "/api/v2/notebook/notes/nb-trash/trash" {
+		t.Fatalf("trash request = %+v", r0)
+	}
+	if r0.project != "pocket-u-1" {
+		t.Fatalf("trash X-Project-Id = %q, want pocket-u-1", r0.project)
+	}
+	if r0.body == nil {
+		t.Fatal("trash request body must be a JSON object {}")
+	}
+	if r1.method != http.MethodPost || r1.path != "/api/v2/notebook/notes/nb-arch/archive" {
+		t.Fatalf("archive request = %+v", r1)
+	}
+	if r1.project != "pocket-u-1" {
+		t.Fatalf("archive X-Project-Id = %q, want pocket-u-1", r1.project)
+	}
+	if err := c.TrashNoteProject(ctx, "pocket-u-1", ""); err == nil {
+		t.Fatal("empty note id must be rejected locally")
+	}
+}
+
+func TestTrashNoteProjectSurfacesUpstreamStatus(t *testing.T) {
+	for _, code := range []int{http.StatusNotFound, http.StatusConflict} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(code)
+			_, _ = w.Write([]byte(`{"error":"lifecycle_state_mismatch"}`))
+		}))
+		c := NewClientV2(srv.URL, "", "", "t", "base", "pocketd", "", "", "", 3*time.Second)
+		err := c.TrashNoteProject(context.Background(), "p", "nb1")
+		if !IsStatus(err, code) {
+			t.Fatalf("code %d: err=%v, want IsStatus true", code, err)
+		}
+		srv.Close()
+	}
+}

@@ -242,6 +242,10 @@ type Server struct {
 	// 智能体云端同步（仅 PG 模式可用；SQLite 模式下此字段保持 nil）。
 	chatAgentSync *chatagent.SyncStore
 	notifyStore   *notifycenter.Store
+	// kbIngest 是消息沉淀（邮件/RSS/通知 → memora）的设置/状态/清空存储；
+	// nil = 未启用（/api/kb-ingest/* 返回 503）。worker 由 main.go 通过
+	// StartKBIngestWorker 启动。
+	kbIngest KBIngestStore
 
 	// ACP 通用 Agent Adapter Registry（W5 新增，与 s.opencode 并存）。
 	// 老 handler 仍走 s.opencode；新 diagnostics / health-check 用 s.agents。
@@ -887,6 +891,12 @@ func (s *Server) Handler() http.Handler {
 	// 预览 / 落库（multipart 原样透传，缺 kb_id 自动确保「浏览器收藏夹」笔记本）。
 	mux.HandleFunc("/api/memora/bookmarks/preview", s.requireAuth(s.handleMemoraBookmarksPreview))
 	mux.HandleFunc("/api/memora/bookmarks/import", s.requireAuth(s.handleMemoraBookmarksImport))
+	// 收藏链接逐个解析任务（2026-12-24 方案 Phase 1a）：列表/计数 + 单 URL 入队
+	mux.HandleFunc("/api/memora/link-ingest/jobs", s.requireAuth(s.handleMemoraLinkIngestJobs))
+	// 消息沉淀（Phase 1b）：设置 / 状态 / 清空（按 JWT user_id 收口）
+	mux.HandleFunc("/api/kb-ingest/settings", s.requireAuth(s.handleKBIngestSettings))
+	mux.HandleFunc("/api/kb-ingest/status", s.requireAuth(s.handleKBIngestStatus))
+	mux.HandleFunc("/api/kb-ingest/clear", s.requireAuth(s.handleKBIngestClear))
 	// RedClaw 门户同步策略兜底实现（前端 redclaw-portal.ts 的 base 兜底链最后一跳；
 	// 此前 404 ⇒ 前端降级 local-only，本地 rig 收件箱读不到服务端邮件）
 	mux.HandleFunc("/api/v1/portal/sync-policy", s.requireAuth(s.handlePortalSyncPolicy))

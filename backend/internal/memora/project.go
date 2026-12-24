@@ -155,6 +155,30 @@ func (c *HTTPClient) RestoreNote(ctx context.Context, projectID, id string, targ
 	return &out, nil
 }
 
+// TrashNoteProject 把笔记移入回收站（POST /notes/:id/trash，body {}）。
+//
+// memora 侧 lifecycle 是独立 CAS 命令（internal/notebook/handler.go 的
+// lifecycleCommand）：body 留空时由 memora 读 head 按当前状态 CAS，因此
+// 只有 `{}` 即可。成功返回 nil；笔记不存在（404）或当前不是 active
+// （409 lifecycle_state_mismatch）返回 *UpstreamError，由调用方决定忽略。
+func (c *HTTPClient) TrashNoteProject(ctx context.Context, projectID, id string) error {
+	return c.noteLifecycleProject(ctx, projectID, id, "trash")
+}
+
+// ArchiveNoteProject 把笔记归档（POST /notes/:id/archive，body {}）。
+func (c *HTTPClient) ArchiveNoteProject(ctx context.Context, projectID, id string) error {
+	return c.noteLifecycleProject(ctx, projectID, id, "archive")
+}
+
+func (c *HTTPClient) noteLifecycleProject(ctx context.Context, projectID, id, command string) error {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return fmt.Errorf("memora: note id is required")
+	}
+	path := notebookBase + "/notes/" + url.PathEscape(id) + "/" + command
+	return c.doV2Project(ctx, projectID, http.MethodPost, path, map[string]any{}, nil, nil)
+}
+
 // ─── 记忆通道（旧 /api/* 面）：按项目隔离的检索 / 写入 / 列表 ──────────────
 
 // SearchHybridProject 同 SearchHybrid，显式指定用户项目（旧通道同样按

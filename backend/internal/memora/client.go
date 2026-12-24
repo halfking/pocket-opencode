@@ -475,6 +475,23 @@ func (c *HTTPClient) ImportBookmarksProject(ctx context.Context, projectID, cont
 	return c.doV2ProjectRaw(ctx, projectID, http.MethodPost, path, contentType, body, nil)
 }
 
+// LinkIngestListProject 列出链接解析任务与状态计数（GET
+// /api/v2/notebook/link-ingest/jobs?kb_id=&state=&limit=&offset=）。
+func (c *HTTPClient) LinkIngestListProject(ctx context.Context, projectID string, query url.Values) ([]byte, error) {
+	path := notebookBase + "/link-ingest/jobs"
+	if enc := query.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	data, _, err := c.doV2ProjectRaw(ctx, projectID, http.MethodGet, path, "", nil, nil)
+	return data, err
+}
+
+// LinkIngestEnqueueProject 入队单个 URL 解析任务（POST
+// /api/v2/notebook/link-ingest/jobs），返回原始 JSON 与上游状态码（新建 201）。
+func (c *HTTPClient) LinkIngestEnqueueProject(ctx context.Context, projectID string, body []byte) ([]byte, int, error) {
+	return c.doV2ProjectRaw(ctx, projectID, http.MethodPost, notebookBase+"/link-ingest/jobs", "application/json", body, nil)
+}
+
 // do 发起一次 JSON 请求并解码响应。非 2xx 一律 error（信息含状态码与响应片段）。
 func (c *HTTPClient) do(ctx context.Context, method, path string, body any, out any) error {
 	return c.doProject(ctx, "", method, path, body, out)

@@ -314,12 +314,65 @@ export interface MemoraBookmarkImportNote {
   tags?: string[]
 }
 
+/** 链接解析任务状态（memora notebook_link_ingest_jobs.state）。 */
+export type MemoraLinkIngestState = 'queued' | 'fetching' | 'done' | 'failed' | 'skipped'
+
+/** 链接解析任务（GET /api/memora/link-ingest/jobs 的 items 行）。 */
+export interface MemoraLinkIngestJob {
+  id: string
+  kb_id?: string
+  url: string
+  raw_url?: string
+  source?: string
+  folder?: string
+  bookmark_title?: string
+  note_id?: string
+  title?: string
+  state: MemoraLinkIngestState
+  attempts?: number
+  next_attempt_at?: string
+  last_error?: string
+  http_status?: number
+  fetched_at?: string
+  created_at?: string
+  updated_at?: string
+}
+
+/** 链接解析任务状态计数。 */
+export interface MemoraLinkIngestSummary {
+  total: number
+  queued: number
+  fetching: number
+  done: number
+  failed: number
+  skipped: number
+}
+
+export interface MemoraLinkIngestList {
+  items: MemoraLinkIngestJob[]
+  summary: MemoraLinkIngestSummary
+}
+
+/** 书签导入响应里附带的链接入队摘要（总览/分类/超限时也可能只给 error）。 */
+export interface MemoraLinkIngestEnqueueResult {
+  notebook_id?: string
+  total: number
+  queued: number
+  deduped: number
+  skipped: number
+  invalid: number
+}
+
+export type MemoraLinkIngestImportInfo = MemoraLinkIngestEnqueueResult | { error: string }
+
 export interface MemoraBookmarkImportResult extends MemoraBookmarkPreview {
   kb_id?: string
   notes?: MemoraBookmarkImportNote[]
   created?: number
   updated?: number
   removed_total?: number
+  /** 书签导入后逐个解析链接的入队结果（失败时为 {error}）。 */
+  link_ingest?: MemoraLinkIngestImportInfo
 }
 
 export type MemoraBookmarkScope = 'bookmark_bar' | 'all'
@@ -428,6 +481,35 @@ export const memoraNotesApi = {
       method: 'POST',
       body: bookmarkForm(file, opts, true),
       timeoutMs: 120_000,
+    })
+  },
+
+  /**
+   * 列出收藏链接逐个解析的任务与状态计数（GET /api/memora/link-ingest/jobs）。
+   * 可选按 kb_id / state 过滤，limit 默认由后端给 50（这里传 100 覆盖窗口）。
+   */
+  linkIngestJobs(params: { kb_id?: string; state?: MemoraLinkIngestState; limit?: number; offset?: number } = {}): Promise<MemoraLinkIngestList> {
+    const qs = new URLSearchParams()
+    if (params.kb_id) qs.set('kb_id', params.kb_id)
+    if (params.state) qs.set('state', params.state)
+    if (params.limit && params.limit > 0) qs.set('limit', String(params.limit))
+    if (params.offset && params.offset > 0) qs.set('offset', String(params.offset))
+    const enc = qs.toString()
+    return http(`/api/memora/link-ingest/jobs${enc ? `?${enc}` : ''}`)
+  },
+
+  /**
+   * 入队单个 URL 链接解析（POST /api/memora/link-ingest/jobs）。已存在的
+   * 任务原样返回；上次 failed 的任务重新排队（用于失败重试）。
+   */
+  enqueueLink(url: string, opts: { title?: string; folder?: string; kb_id?: string } = {}): Promise<{ job: MemoraLinkIngestJob }> {
+    const body: Record<string, unknown> = { url }
+    if (opts.title) body.title = opts.title
+    if (opts.folder) body.folder = opts.folder
+    if (opts.kb_id) body.kb_id = opts.kb_id
+    return http('/api/memora/link-ingest/jobs', {
+      method: 'POST',
+      body: JSON.stringify(body),
     })
   },
 

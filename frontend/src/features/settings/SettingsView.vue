@@ -194,6 +194,12 @@
         <StorageSyncSection />
       </div>
 
+      <!-- 消息沉淀：邮件 / RSS / 通知 → memora 个人知识库 -->
+      <div class="settings-section">
+        <h2>{{ t('settings.kbIngest.title') }}</h2>
+        <KBIngestSettingsSection />
+      </div>
+
       <!-- 权限与隐私 -->
       <div class="settings-section">
         <h2>{{ t('settings.privacy') }}</h2>
@@ -269,6 +275,7 @@ import { useThemeStore, type ThemePreference } from '../../stores/theme'
 import { useSyncPolicyStore } from '../../stores/syncPolicyStore'
 import LanguageSwitcher from '../../components/LanguageSwitcher.vue'
 import StorageSyncSection from './StorageSyncSection.vue'
+import KBIngestSettingsSection from './KBIngestSettingsSection.vue'
 
 const router = useRouter()
 const { confirm } = useConfirm()

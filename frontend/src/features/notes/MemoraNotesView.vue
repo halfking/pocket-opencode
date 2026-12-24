@@ -270,6 +270,15 @@
             <span class="material-symbols-outlined" aria-hidden="true">bookmarks</span>
             {{ t('memoraNotes.action.importBookmarks') }}
           </button>
+          <button
+            type="button"
+            class="btn bm-inline"
+            data-testid="memora-link-ingest-open"
+            @click="openLinkIngestSheet"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">link</span>
+            {{ t('memoraNotes.action.linkIngest') }}
+          </button>
         </div>
 
         <!-- 二次展开：生命周期 / 标签筛选默认收起（笔记本导航已常驻在上面）。 -->
@@ -577,6 +586,19 @@
                 removed: bookmarkResult.removed_total || 0,
               }) }}
             </p>
+            <p v-if="bookmarkLinkIngest" class="bm-link-ingest" data-testid="memora-bookmark-link-ingest">
+              <template v-if="bookmarkLinkIngest.error">
+                {{ t('memoraNotes.linkIngest.enqueueError', { error: bookmarkLinkIngest.error }) }}
+              </template>
+              <template v-else>
+                {{ t('memoraNotes.linkIngest.enqueueSummary', {
+                  queued: bookmarkLinkIngest.queued,
+                  deduped: bookmarkLinkIngest.deduped,
+                  skipped: bookmarkLinkIngest.skipped,
+                  invalid: bookmarkLinkIngest.invalid,
+                }) }}
+              </template>
+            </p>
             <ul class="bm-plan-list">
               <li v-for="n in (bookmarkResult.notes || [])" :key="n.title" class="bm-plan-row">
                 <span class="bm-plan-title">{{ n.title }}</span>
@@ -592,6 +614,9 @@
             <div class="bm-actions">
               <button type="button" class="btn primary" data-testid="memora-bookmark-view" @click="viewImportedNotebook">
                 {{ t('memoraNotes.bookmark.resultViewNotebook') }}
+              </button>
+              <button type="button" class="btn" data-testid="memora-bookmark-link-progress" @click="openLinkIngestSheet">
+                {{ t('memoraNotes.linkIngest.viewProgress') }}
               </button>
               <button type="button" class="btn" data-testid="memora-bookmark-done" @click="closeBookmarkSheet">
                 {{ t('memoraNotes.bookmark.close') }}
@@ -799,11 +824,102 @@
         </template>
       </div>
     </BottomSheet>
+
+    <!-- ── 收藏链接逐个解析：进度 / 失败原因 / 重试 ─────────────────── -->
+    <BottomSheet
+      v-model="linkIngestOpen"
+      :title="t('memoraNotes.linkIngest.title')"
+      height="full"
+      @close="onLinkIngestSheetClosed"
+    >
+      <div class="li-sheet" data-testid="memora-link-ingest-sheet">
+        <p class="bm-intro">{{ t('memoraNotes.linkIngest.intro') }}</p>
+        <div class="bm-stats li-stats" data-testid="memora-link-ingest-summary">
+          <div class="bm-stat">
+            <span class="bm-stat-num">{{ linkIngestSummary.total }}</span>
+            <span class="bm-stat-label">{{ t('memoraNotes.linkIngest.summaryTotal') }}</span>
+          </div>
+          <div class="bm-stat">
+            <span class="bm-stat-num">{{ linkIngestSummary.queued }}</span>
+            <span class="bm-stat-label">{{ t('memoraNotes.linkIngest.summaryQueued') }}</span>
+          </div>
+          <div class="bm-stat">
+            <span class="bm-stat-num">{{ linkIngestSummary.fetching }}</span>
+            <span class="bm-stat-label">{{ t('memoraNotes.linkIngest.summaryFetching') }}</span>
+          </div>
+          <div class="bm-stat">
+            <span class="bm-stat-num">{{ linkIngestSummary.done }}</span>
+            <span class="bm-stat-label">{{ t('memoraNotes.linkIngest.summaryDone') }}</span>
+          </div>
+          <div class="bm-stat" :class="{ danger: linkIngestSummary.failed > 0 }">
+            <span class="bm-stat-num">{{ linkIngestSummary.failed }}</span>
+            <span class="bm-stat-label">{{ t('memoraNotes.linkIngest.summaryFailed') }}</span>
+          </div>
+          <div class="bm-stat">
+            <span class="bm-stat-num">{{ linkIngestSummary.skipped }}</span>
+            <span class="bm-stat-label">{{ t('memoraNotes.linkIngest.summarySkipped') }}</span>
+          </div>
+        </div>
+        <p v-if="linkIngestError" class="bm-error" role="alert" data-testid="memora-link-ingest-error">{{ linkIngestError }}</p>
+        <div class="bm-actions">
+          <button
+            type="button"
+            class="btn"
+            data-testid="memora-link-ingest-refresh"
+            :disabled="linkIngestLoading"
+            @click="loadLinkIngestJobs"
+          >
+            {{ linkIngestLoading ? t('memoraNotes.linkIngest.loading') : t('memoraNotes.linkIngest.refresh') }}
+          </button>
+        </div>
+        <p v-if="!linkIngestLoading && linkIngestJobs.length === 0" class="state" data-testid="memora-link-ingest-empty">
+          {{ t('memoraNotes.linkIngest.empty') }}
+        </p>
+        <ul v-else class="li-list">
+          <li v-for="job in linkIngestJobs" :key="job.id" class="li-row" data-testid="memora-link-ingest-row">
+            <div class="li-row-top">
+              <span class="li-title">{{ job.title || job.bookmark_title || job.url }}</span>
+              <span class="badge" :class="linkStateClass(job.state)" data-testid="memora-link-ingest-state">
+                {{ linkStateLabel(job.state) }}
+              </span>
+            </div>
+            <p class="li-url">{{ job.url }}</p>
+            <p v-if="job.state === 'failed' && job.last_error" class="bm-error" data-testid="memora-link-ingest-failed">
+              {{ job.last_error }}
+            </p>
+            <div class="li-meta">
+              <span v-if="job.attempts" class="bm-muted">
+                {{ t('memoraNotes.linkIngest.attempts', { n: job.attempts }) }}
+              </span>
+              <button
+                v-if="job.state === 'failed'"
+                type="button"
+                class="link-btn"
+                :disabled="linkRetryingId === job.id"
+                data-testid="memora-link-ingest-retry"
+                @click="retryLinkIngest(job)"
+              >
+                {{ t('memoraNotes.linkIngest.retry') }}
+              </button>
+              <button
+                v-if="job.note_id"
+                type="button"
+                class="link-btn"
+                data-testid="memora-link-ingest-open-note"
+                @click="openLinkIngestNote(job)"
+              >
+                {{ t('memoraNotes.linkIngest.openNote') }}
+              </button>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </BottomSheet>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import HeaderActionsPortal from '../../components/layout/HeaderActionsPortal.vue'
@@ -819,6 +935,8 @@ import {
   type MemoraBookmarkPreview,
   type MemoraBookmarkScope,
   type MemoraHistory,
+  type MemoraLinkIngestJob,
+  type MemoraLinkIngestSummary,
   type MemoraMemoryHit,
   type MemoraMemoryItem,
   type MemoraNoteDetail,
@@ -890,6 +1008,15 @@ const bookmarkPreviewData = ref<MemoraBookmarkPreview | null>(null)
 const bookmarkImporting = ref(false)
 const bookmarkResult = ref<MemoraBookmarkImportResult | null>(null)
 const bookmarkError = ref('')
+
+// ── 收藏链接逐个解析（进度 / 失败 / 重试）────────────────────────────────
+const linkIngestOpen = ref(false)
+const linkIngestLoading = ref(false)
+const linkIngestError = ref('')
+const linkIngestJobs = ref<MemoraLinkIngestJob[]>([])
+const linkIngestSummary = ref<MemoraLinkIngestSummary>({ total: 0, queued: 0, fetching: 0, done: 0, failed: 0, skipped: 0 })
+const linkRetryingId = ref('')
+let linkIngestTimer: ReturnType<typeof setInterval> | null = null
 
 // ── 记忆分区 ─────────────────────────────────────────────────────────────
 const memories = ref<MemoraMemoryItem[]>([])
@@ -1329,6 +1456,20 @@ function switchTab(next: 'notes' | 'memories') {
   }
 }
 
+// 书签导入响应里的链接解析入队摘要（成功摘要或 {error}）。
+const bookmarkLinkIngest = computed(() => {
+  const li = bookmarkResult.value?.link_ingest
+  if (!li) return null
+  if ('error' in li) return { error: li.error || '', queued: 0, deduped: 0, skipped: 0, invalid: 0 }
+  return {
+    error: '',
+    queued: li.queued || 0,
+    deduped: li.deduped || 0,
+    skipped: li.skipped || 0,
+    invalid: li.invalid || 0,
+  }
+})
+
 // ── 浏览器收藏夹导入 ─────────────────────────────────────────────────────
 function openBookmarkSheet() {
   resetBookmarkState()
@@ -1501,8 +1642,118 @@ const qualityItems = computed<{ key: string; text: string }[]>(() => {
   return items
 })
 
+// ── 收藏链接解析进度 ─────────────────────────────────────────────────────
+function openLinkIngestSheet() {
+  linkIngestError.value = ''
+  linkIngestOpen.value = true
+  void loadLinkIngestJobs()
+}
+
+function onLinkIngestSheetClosed() {
+  stopLinkIngestPolling()
+  linkIngestOpen.value = false
+  linkIngestError.value = ''
+  linkIngestJobs.value = []
+  linkIngestSummary.value = { total: 0, queued: 0, fetching: 0, done: 0, failed: 0, skipped: 0 }
+}
+
+function stopLinkIngestPolling() {
+  if (linkIngestTimer) {
+    clearInterval(linkIngestTimer)
+    linkIngestTimer = null
+  }
+}
+
+function ensureLinkIngestPolling() {
+  const active = linkIngestSummary.value.queued + linkIngestSummary.value.fetching > 0
+  if (active && linkIngestOpen.value && !linkIngestTimer) {
+    linkIngestTimer = setInterval(() => {
+      void loadLinkIngestJobs()
+    }, 3000)
+  } else if (!active) {
+    stopLinkIngestPolling()
+  }
+}
+
+async function loadLinkIngestJobs() {
+  if (linkIngestLoading.value) return
+  linkIngestLoading.value = true
+  linkIngestError.value = ''
+  try {
+    const res = await memoraNotesApi.linkIngestJobs({ limit: 100 })
+    const items = res.items || []
+    linkIngestJobs.value = items
+    const rawSummary = res.summary
+    const sum: Partial<MemoraLinkIngestSummary> = rawSummary ?? {}
+    linkIngestSummary.value = {
+      total: sum.total ?? items.length,
+      queued: sum.queued ?? 0,
+      fetching: sum.fetching ?? 0,
+      done: sum.done ?? 0,
+      failed: sum.failed ?? 0,
+      skipped: sum.skipped ?? 0,
+    }
+    ensureLinkIngestPolling()
+  } catch (e) {
+    linkIngestError.value = apiError(e, t('memoraNotes.linkIngest.loadFailed'))
+  } finally {
+    linkIngestLoading.value = false
+  }
+}
+
+async function retryLinkIngest(job: MemoraLinkIngestJob) {
+  if (linkRetryingId.value) return
+  linkRetryingId.value = job.id
+  try {
+    await memoraNotesApi.enqueueLink(job.url, {
+      title: job.bookmark_title || job.title || undefined,
+      folder: job.folder || undefined,
+    })
+    toast.success(t('memoraNotes.linkIngest.retryQueued'))
+    await loadLinkIngestJobs()
+  } catch (e) {
+    toast.error(apiError(e, t('memoraNotes.linkIngest.retryFailed')))
+  } finally {
+    linkRetryingId.value = ''
+  }
+}
+
+async function openLinkIngestNote(job: MemoraLinkIngestJob) {
+  if (!job.note_id) return
+  onLinkIngestSheetClosed()
+  await openNote({ id: job.note_id, title: job.title || '' })
+}
+
+function linkStateLabel(state: string): string {
+  switch (state) {
+    case 'queued':
+      return t('memoraNotes.linkIngest.stateQueued')
+    case 'fetching':
+      return t('memoraNotes.linkIngest.stateFetching')
+    case 'done':
+      return t('memoraNotes.linkIngest.stateDone')
+    case 'failed':
+      return t('memoraNotes.linkIngest.stateFailed')
+    case 'skipped':
+      return t('memoraNotes.linkIngest.stateSkipped')
+    default:
+      return state
+  }
+}
+
+function linkStateClass(state: string): string {
+  if (state === 'failed') return 'trash'
+  if (state === 'done') return 'local'
+  if (state === 'skipped') return 'archived'
+  return ''
+}
+
 onMounted(async () => {
   await loadStructure()
+})
+
+onUnmounted(() => {
+  stopLinkIngestPolling()
 })
 </script>
 
@@ -2380,4 +2631,46 @@ onMounted(async () => {
 }
 .bm-result-title .material-symbols-outlined { font-size: 20px; }
 .bm-result-summary { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); }
+.bm-link-ingest {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--brand-bg);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+/* ── 收藏链接逐个解析 ── */
+.li-sheet { display: flex; flex-direction: column; gap: var(--space-3); }
+.li-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bm-stat.danger .bm-stat-num { color: var(--danger); }
+.li-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.li-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  font-size: var(--text-xs);
+}
+.li-row-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.li-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.li-url {
+  margin: 0;
+  color: var(--text-muted);
+  word-break: break-all;
+  line-height: 1.5;
+}
+.li-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 </style>
