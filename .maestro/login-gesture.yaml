@@ -37,7 +37,7 @@ appId: com.kaixuan.opencode.pocket
     visible: ".*用户名.*|.*Username.*"
     timeout: 45000
 - assertVisible: "^密码$|^Password$"
-- assertNotVisible: "AI 工具"
+- assertNotVisible: "消息中心|Message Center"
 
 # ---- 2. 用户名：tap 起键盘 → inputText ----
 - tapOn: "用户名|Username"
@@ -85,6 +85,6 @@ appId: com.kaixuan.opencode.pocket
     visible: ".*用户名或密码错误.*"
     timeout: 30000
 - assertVisible: ".*用户名或密码错误.*"
-- assertNotVisible: "AI 工具"
+- assertNotVisible: "消息中心|Message Center"
 
 - takeScreenshot: "logs/maestro/login-gesture-rejected"

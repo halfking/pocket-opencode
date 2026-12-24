@@ -45,7 +45,7 @@ export function unlockPasswordPlaceholder(biometricBound: boolean): string {
 
 export function unlockRedirectPath(
   query: Record<string, unknown>,
-  fallback = '/ai',
+  fallback = '/messages',
 ): string {
   const raw = query.returnTo ?? query.redirect
   if (typeof raw !== 'string') return fallback

@@ -37,7 +37,7 @@ appId: com.kaixuan.opencode.pocket
 - takeScreenshot: "03-tasks"
 
 # 测试5: 点击笔记标签
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: ".*笔记.*|.*Note.*"
     timeout: 5000

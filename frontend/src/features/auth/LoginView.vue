@@ -342,7 +342,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { PluginListenerHandle } from '@capacitor/core'
 import { useAuthStore, captureAuthAttempt, assertAuthAttempt, captureAuthSession, assertAuthSession, isCurrentAuthSession, type AuthSession } from '../../stores/auth'
 import { http, ApiError } from '../../api/http'
@@ -382,6 +382,7 @@ import { createNativeSSOProof, readNativeSSOReturn, type NativeSSOProof } from '
 import { resolveAppVersion } from '../../utils/version'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 let completedSession: AuthSession | undefined
 const backendDisplay = displayApiBase()
@@ -423,6 +424,21 @@ const needUnlock = ref(false)
 const unlockPassword = ref('')
 const showMasterPasswordDialog = ref(false)
 const showEmailDialog = ref(false)
+// 登录成功后会 push 到需要本地库的默认首页（/messages）；若本地库尚未解锁，
+// 路由守卫会回跳 /login?unlock=1。此时 LoginView 仍已挂载（/login → /login），
+// 不会重新走 onMounted，必须响应 query 变化切到解锁态并复位 loading，
+// 否则界面会卡在「登录中…」且解锁入口不出现（2026-12-23 真机复现）。
+watch(
+  () => route.query.unlock,
+  (unlock) => {
+    if (String(unlock || '') !== '1') return
+    needUnlock.value = true
+    unlockPassword.value = ''
+    error.value = ''
+    loading.value = false
+  },
+  { immediate: true },
+)
 watch(() => auth.token, token => {
   if (token) return
   needUnlock.value = false
@@ -563,7 +579,7 @@ async function checkAndPromptEmail() {
     console.warn('[LoginView] 获取用户信息失败，跳过邮箱检查:', e)
   }
   // 邮箱已设置或检查失败，直接跳转
-  router.push('/ai')
+  router.push('/messages')
 }
 
 /**
@@ -572,7 +588,7 @@ async function checkAndPromptEmail() {
 function onEmailVerified(email: string) {
   console.log('[LoginView] 邮箱验证成功:', email)
   showEmailDialog.value = false
-  router.push('/ai')
+  router.push('/messages')
 }
 
 /**
@@ -581,7 +597,7 @@ function onEmailVerified(email: string) {
 function onEmailSkipped() {
   console.log('[LoginView] 用户跳过邮箱设置')
   showEmailDialog.value = false
-  router.push('/ai')
+  router.push('/messages')
 }
 
 
@@ -666,7 +682,7 @@ onMounted(async () => {
     }
   } else if (auth.isAuthenticated && isLobsterReady()) {
     // 已登录且已初始化，直接进首页
-    router.push('/ai')
+    router.push('/messages')
   }
 })
 
@@ -782,6 +798,7 @@ async function ssoDirectLogin() {
     const displayUser = handoff.user || handoff.user_id || name
     await completeAuth(handoff.token, displayUser, handoff.user_id, handoff.workspace_id, handoff.auth_method)
     password.value = ''
+    loading.value = false
   } catch (e: any) {
     console.warn('[login] direct sso 登录失败（原始信息）:', e?.message || e)
     // 网络层失败（WebView 偶发 fetch 抖动/断网）不直出英文技术码，
@@ -975,7 +992,7 @@ async function doLogin(u: string, p: string, opts: { fromBiometric: boolean }) {
       return
     }
     console.log('[doLogin] Has master password, navigating to /ai')
-    router.push('/ai')
+    router.push('/messages')
   } catch (e: any) {
     console.error('[doLogin] CATCH - Error type:', e?.constructor?.name, 'Error:', e)
     console.error('[doLogin] CATCH - Error status:', e?.status, 'message:', e?.message)
@@ -1003,7 +1020,7 @@ async function doLogin(u: string, p: string, opts: { fromBiometric: boolean }) {
             showMasterPasswordDialog.value = true
             return
           }
-          router.push('/ai')
+          router.push('/messages')
           return
         }
         error.value = '后端未部署认证接口'
@@ -1153,7 +1170,7 @@ async function doLogin(u: string, p: string, opts: { fromBiometric: boolean }) {
 }
 
 .clear-btn .clear-icon {
-  font-size: 16px;
+  font-size: var(--text-lg);
 }
 
 .clear-btn:hover {

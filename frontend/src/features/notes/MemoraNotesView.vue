@@ -34,7 +34,19 @@
           <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
           {{ t('memoraNotes.action.back') }}
         </button>
-        <span class="detail-tag">memora</span>
+        <div class="detail-head-right">
+          <button
+            v-if="detailWiki.toc.length > 1"
+            class="btn-ghost"
+            type="button"
+            data-testid="memora-toc-open"
+            @click="tocOpen = true"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">toc</span>
+            {{ t('memoraNotes.action.toc') }}
+          </button>
+          <span class="detail-tag">memora</span>
+        </div>
       </div>
 
       <div v-if="detailLoading" class="state" data-testid="memora-detail-loading">
@@ -60,7 +72,28 @@
         <p v-if="historicalPreview" class="history-banner" data-testid="memora-history-preview">
           {{ t('memoraNotes.detail.previewBanner', { rev: historicalPreview.revision }) }}
         </p>
-        <div class="detail-content" data-testid="memora-detail-content">{{ shownDetail.plain_text || t('memoraNotes.detail.noContent') }}</div>
+
+        <!-- 新旧对比：预览历史版本时给出「（历史）→ 当前」的行级差异 -->
+        <section v-if="historicalPreview" class="diff-card" data-testid="memora-history-diff">
+          <div class="diff-head">
+            <span class="diff-title">{{ t('memoraNotes.detail.diffTitle', { rev: currentRevision }) }}</span>
+            <span v-if="visibleDiffLines.length" class="diff-stats">
+              <span class="diff-stat added">{{ t('memoraNotes.detail.diffAdded', { count: diffStats.added }) }}</span>
+              <span class="diff-stat removed">{{ t('memoraNotes.detail.diffRemoved', { count: diffStats.removed }) }}</span>
+            </span>
+          </div>
+          <p v-if="!visibleDiffLines.length" class="diff-same">{{ t('memoraNotes.detail.diffSame') }}</p>
+          <div v-else class="diff-lines">
+            <p v-for="(line, i) in visibleDiffLines" :key="i" class="diff-line" :class="line.type">
+              <span class="diff-mark" aria-hidden="true">{{ line.type === 'added' ? '+' : '−' }}</span>
+              <span class="diff-text">{{ line.text }}</span>
+            </p>
+          </div>
+        </section>
+
+        <!-- WIKI 阅读排版：白名单清洗后的 HTML，标题自带锚点供目录跳转 -->
+        <article v-if="detailWiki.html" class="wiki-content" data-testid="memora-detail-content" v-html="detailWiki.html" />
+        <p v-else class="state" data-testid="memora-detail-content">{{ t('memoraNotes.detail.noContent') }}</p>
 
         <div class="detail-actions">
           <button
@@ -101,6 +134,7 @@
                   <template v-if="rev.change_reason"> · {{ rev.change_reason }}</template>
                 </span>
               </span>
+              <span v-if="rev.revision === currentRevision" class="history-current">{{ t('memoraNotes.detail.historyCurrent') }}</span>
               <span class="history-chevron material-symbols-outlined" aria-hidden="true">chevron_right</span>
             </button>
             <button
@@ -160,6 +194,98 @@
           </button>
         </form>
 
+        <!-- 笔记本常驻横排（电子笔记本式书架）：切换笔记本是主路径，不折叠。
+             第一波压缩的是「生命周期/标签」筛选，不是笔记本导航。 -->
+        <div
+          v-if="!searchMode && structure"
+          class="chip-row scroll-x nb-row"
+          role="tablist"
+          :aria-label="t('memoraNotes.notebook.label')"
+          data-testid="memora-notebook-filters"
+        >
+          <button
+            class="nb-chip"
+            :class="{ active: kbFilter === ALL }"
+            type="button"
+            role="tab"
+            :aria-selected="kbFilter === ALL"
+            data-testid="memora-kb-all"
+            @click="setKb(ALL)"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">folder</span>
+            {{ t('memoraNotes.filter.all') }}
+          </button>
+          <button
+            v-for="g in (structure.groups || [])"
+            :key="g.id || 'ungrouped'"
+            class="nb-chip"
+            :class="{ active: kbFilter === g.id }"
+            type="button"
+            role="tab"
+            :aria-selected="kbFilter === g.id"
+            :data-testid="`memora-kb-${g.id || 'ungrouped'}`"
+            @click="setKb(g.id)"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">{{ kbFilter === g.id ? 'folder_open' : 'folder' }}</span>
+            <span class="nb-name">{{ g.name }}</span>
+            <span class="nb-count">{{ g.count }}</span>
+          </button>
+        </div>
+
+        <!-- 排序 + 收藏夹导入：一行放下，不占额外高度。 -->
+        <div class="list-toolbar">
+          <div class="sort-chips" role="group" :aria-label="t('memoraNotes.sort.label')">
+            <button
+              type="button"
+              class="sort-chip"
+              :class="{ active: sortMode === 'recent' }"
+              :aria-pressed="sortMode === 'recent'"
+              data-testid="memora-sort-recent"
+              @click="sortMode = 'recent'"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+              {{ t('memoraNotes.sort.recent') }}
+            </button>
+            <button
+              type="button"
+              class="sort-chip"
+              :class="{ active: sortMode === 'title' }"
+              :aria-pressed="sortMode === 'title'"
+              data-testid="memora-sort-title"
+              @click="sortMode = 'title'"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">sort</span>
+              {{ t('memoraNotes.sort.title') }}
+            </button>
+          </div>
+          <button
+            type="button"
+            class="btn bm-inline"
+            data-testid="memora-bookmark-inline"
+            @click="openBookmarkSheet"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">bookmarks</span>
+            {{ t('memoraNotes.action.importBookmarks') }}
+          </button>
+        </div>
+
+        <!-- 二次展开：生命周期 / 标签筛选默认收起（笔记本导航已常驻在上面）。 -->
+        <button
+          type="button"
+          class="filter-toggle"
+          :aria-expanded="filtersOpen ? 'true' : 'false'"
+          data-testid="memora-filters-toggle"
+          @click="filtersOpen = !filtersOpen"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">filter_list</span>
+          <span>{{ t('notesHub.action.expandFilters') }}</span>
+          <span
+            v-if="lifecycleFilter !== 'all' || tagFilter !== '' || kbFilter !== ALL"
+            class="filter-active-dot"
+            aria-hidden="true"
+          />
+        </button>
+        <div v-if="filtersOpen" class="filter-fold" data-testid="memora-filters-panel">
         <div class="chip-row" data-testid="memora-lifecycle-filters">
           <button
             v-for="lc in LIFECYCLES"
@@ -170,25 +296,6 @@
             :data-testid="`memora-lifecycle-${lc}`"
             @click="setLifecycle(lc)"
           >{{ lifecycleLabel(lc) }}</button>
-        </div>
-
-        <div v-if="!searchMode && structure" class="chip-row scroll-x" data-testid="memora-notebook-filters">
-          <button
-            class="chip"
-            :class="{ active: kbFilter === ALL }"
-            type="button"
-            data-testid="memora-kb-all"
-            @click="setKb(ALL)"
-          >{{ t('memoraNotes.filter.all') }}</button>
-          <button
-            v-for="g in (structure.groups || [])"
-            :key="g.id || 'ungrouped'"
-            class="chip"
-            :class="{ active: kbFilter === g.id }"
-            type="button"
-            :data-testid="`memora-kb-${g.id || 'ungrouped'}`"
-            @click="setKb(g.id)"
-          >{{ g.name }} · {{ g.count }}</button>
         </div>
 
         <div v-if="structure && structure.tags && structure.tags.length" class="chip-row scroll-x" data-testid="memora-tag-filters">
@@ -208,6 +315,7 @@
             :data-testid="`memora-tag-${tg.tag}`"
             @click="setTag(tg.tag)"
           ># {{ tg.tag }} · {{ tg.count }}</button>
+        </div>
         </div>
 
         <p v-if="structure && !structureError" class="overview" data-testid="memora-stats">
@@ -269,13 +377,18 @@
         </template>
 
         <template v-else>
-          <EmptyState
-            v-if="structure && structure.total === 0"
-            icon="🗂️"
-            :title="t('memoraNotes.empty.title')"
-            :hint="t('memoraNotes.empty.hint')"
-            size="sm"
-          />
+          <template v-if="structure && structure.total === 0">
+            <EmptyState
+              icon="🗂️"
+              :title="t('memoraNotes.empty.title')"
+              :hint="t('memoraNotes.empty.hint')"
+              size="sm"
+            />
+            <button type="button" class="btn bm-empty" data-testid="memora-empty-bookmark" @click="openBookmarkSheet">
+              <span class="material-symbols-outlined" aria-hidden="true">bookmarks</span>
+              {{ t('memoraNotes.action.importBookmarks') }}
+            </button>
+          </template>
           <EmptyState
             v-else-if="visibleGroups.length === 0"
             icon="🔍"
@@ -421,6 +534,268 @@
         </template>
       </template>
     </template>
+
+    <!-- ── 目录（WIKI 阅读定位）────────────────────────────────────── -->
+    <BottomSheet v-model="tocOpen" :title="t('memoraNotes.toc.title')" height="half">
+      <p v-if="!detailWiki.toc.length" class="state">{{ t('memoraNotes.toc.empty') }}</p>
+      <ul v-else class="toc-list" data-testid="memora-toc-list">
+        <li v-for="item in detailWiki.toc" :key="item.id" :class="`toc-l${item.level}`">
+          <button
+            type="button"
+            class="toc-item"
+            :data-testid="`memora-toc-${item.id}`"
+            @click="scrollToHeading(item.id)"
+          >
+            <span class="toc-text">{{ item.text }}</span>
+          </button>
+        </li>
+      </ul>
+    </BottomSheet>
+
+    <!-- ── 浏览器收藏夹导入（选择 → 分析预览 → 导入 → 查看笔记本）───── -->
+    <BottomSheet
+      v-model="bookmarkOpen"
+      :title="t('memoraNotes.bookmark.title')"
+      height="full"
+      @close="onBookmarkSheetClosed"
+    >
+      <div class="bm-sheet" data-testid="memora-bookmark-sheet">
+        <!-- 导入完成 -->
+        <template v-if="bookmarkResult">
+          <div class="bm-result" data-testid="memora-bookmark-result">
+            <p class="bm-result-title">
+              <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
+              {{ t('memoraNotes.bookmark.resultTitle') }}
+            </p>
+            <p class="bm-result-summary">
+              {{ t('memoraNotes.bookmark.resultSummary', {
+                created: bookmarkResult.created || 0,
+                updated: bookmarkResult.updated || 0,
+                removed: bookmarkResult.removed_total || 0,
+              }) }}
+            </p>
+            <ul class="bm-plan-list">
+              <li v-for="n in (bookmarkResult.notes || [])" :key="n.title" class="bm-plan-row">
+                <span class="bm-plan-title">{{ n.title }}</span>
+                <span class="bm-plan-meta">
+                  <span class="badge" :class="n.action === 'updated' ? 'archived' : 'local'">
+                    {{ n.action === 'updated' ? t('memoraNotes.bookmark.resultActionUpdated') : t('memoraNotes.bookmark.resultActionCreated') }}
+                  </span>
+                  <span v-if="n.revision" class="badge">r{{ n.revision }}</span>
+                  <span v-if="n.bookmark_count" class="bm-muted">{{ n.bookmark_count }}</span>
+                </span>
+              </li>
+            </ul>
+            <div class="bm-actions">
+              <button type="button" class="btn primary" data-testid="memora-bookmark-view" @click="viewImportedNotebook">
+                {{ t('memoraNotes.bookmark.resultViewNotebook') }}
+              </button>
+              <button type="button" class="btn" data-testid="memora-bookmark-done" @click="closeBookmarkSheet">
+                {{ t('memoraNotes.bookmark.close') }}
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <template v-else>
+          <p v-if="!bookmarkPreviewData" class="bm-intro">{{ t('memoraNotes.bookmark.intro') }}</p>
+
+          <!-- 选择来源：文件 或 粘贴内容 -->
+          <div v-if="!bookmarkPreviewData" class="bm-pick">
+            <input
+              ref="bookmarkFileInput"
+              class="sr-only"
+              type="file"
+              accept=".json,.html,.htm,application/json,text/html"
+              data-testid="memora-bookmark-file"
+              @change="onBookmarkFileChange"
+            />
+            <button type="button" class="bm-drop" data-testid="memora-bookmark-pick" @click="pickBookmarkFile">
+              <span class="material-symbols-outlined" aria-hidden="true">bookmarks</span>
+              <span class="bm-drop-title">
+                {{ bookmarkFile
+                  ? t('memoraNotes.bookmark.fileSelected', { name: bookmarkFileName || bookmarkFile.name })
+                  : t('memoraNotes.bookmark.pickFile') }}
+              </span>
+              <span class="bm-drop-hint">JSON · HTML</span>
+            </button>
+            <button
+              type="button"
+              class="link-btn bm-paste-toggle"
+              data-testid="memora-bookmark-paste-toggle"
+              @click="bookmarkPasteOpen = !bookmarkPasteOpen"
+            >
+              {{ t('memoraNotes.bookmark.pasteToggle') }}
+            </button>
+            <div v-if="bookmarkPasteOpen" class="bm-paste">
+              <textarea
+                v-model="bookmarkPasteText"
+                class="bm-textarea"
+                rows="5"
+                :placeholder="t('memoraNotes.bookmark.pastePlaceholder')"
+                :aria-label="t('memoraNotes.bookmark.pastePlaceholder')"
+                data-testid="memora-bookmark-paste"
+              />
+              <button type="button" class="btn" data-testid="memora-bookmark-paste-apply" @click="applyBookmarkPaste">
+                {{ t('memoraNotes.bookmark.pasteApply') }}
+              </button>
+            </div>
+          </div>
+
+          <!-- 选项 + 分析预览 -->
+          <div v-if="!bookmarkPreviewData" class="bm-section">
+            <h4 class="bm-section-title">{{ t('memoraNotes.bookmark.options') }}</h4>
+            <p class="bm-label">{{ t('memoraNotes.bookmark.scopeLabel') }}</p>
+            <div class="bm-seg">
+              <button
+                type="button"
+                class="bm-seg-btn"
+                :class="{ active: bookmarkScope === 'all' }"
+                :aria-pressed="bookmarkScope === 'all'"
+                data-testid="memora-bookmark-scope-all"
+                @click="bookmarkScope = 'all'"
+              >{{ t('memoraNotes.bookmark.scopeAll') }}</button>
+              <button
+                type="button"
+                class="bm-seg-btn"
+                :class="{ active: bookmarkScope === 'bookmark_bar' }"
+                :aria-pressed="bookmarkScope === 'bookmark_bar'"
+                data-testid="memora-bookmark-scope-bar"
+                @click="bookmarkScope = 'bookmark_bar'"
+              >{{ t('memoraNotes.bookmark.scopeBar') }}</button>
+            </div>
+            <p class="bm-label">{{ t('memoraNotes.bookmark.modeLabel') }}</p>
+            <div class="bm-seg wrap">
+              <button
+                type="button"
+                class="bm-seg-btn"
+                :class="{ active: bookmarkMode === 'categories' }"
+                :aria-pressed="bookmarkMode === 'categories'"
+                data-testid="memora-bookmark-mode-categories"
+                @click="bookmarkMode = 'categories'"
+              >{{ t('memoraNotes.bookmark.modeCategories') }}</button>
+              <button
+                type="button"
+                class="bm-seg-btn"
+                :class="{ active: bookmarkMode === 'overview' }"
+                :aria-pressed="bookmarkMode === 'overview'"
+                data-testid="memora-bookmark-mode-overview"
+                @click="bookmarkMode = 'overview'"
+              >{{ t('memoraNotes.bookmark.modeOverview') }}</button>
+              <button
+                type="button"
+                class="bm-seg-btn"
+                :class="{ active: bookmarkMode === 'single' }"
+                :aria-pressed="bookmarkMode === 'single'"
+                data-testid="memora-bookmark-mode-single"
+                @click="bookmarkMode = 'single'"
+              >{{ t('memoraNotes.bookmark.modeSingle') }}</button>
+            </div>
+            <label class="bm-check">
+              <input v-model="bookmarkDedupe" type="checkbox" data-testid="memora-bookmark-dedupe" />
+              <span>{{ t('memoraNotes.bookmark.dedupe') }}</span>
+            </label>
+            <p v-if="bookmarkError" class="bm-error" role="alert" data-testid="memora-bookmark-error">{{ bookmarkError }}</p>
+            <button
+              type="button"
+              class="btn primary bm-primary"
+              data-testid="memora-bookmark-preview-btn"
+              :disabled="bookmarkPreviewing"
+              @click="runBookmarkPreview"
+            >
+              {{ bookmarkPreviewing ? t('memoraNotes.bookmark.previewing') : t('memoraNotes.bookmark.preview') }}
+            </button>
+          </div>
+
+          <!-- 分析结果 -->
+          <div v-if="bookmarkPreviewData" class="bm-preview" data-testid="memora-bookmark-preview">
+            <h4 class="bm-section-title">{{ t('memoraNotes.bookmark.previewTitle') }}</h4>
+            <div class="bm-stats">
+              <div class="bm-stat">
+                <span class="bm-stat-num">{{ bookmarkPreviewData.summary?.total ?? 0 }}</span>
+                <span class="bm-stat-label">{{ t('memoraNotes.bookmark.statTotal') }}</span>
+              </div>
+              <div class="bm-stat">
+                <span class="bm-stat-num">{{ bookmarkPreviewData.summary?.unique_urls ?? 0 }}</span>
+                <span class="bm-stat-label">{{ t('memoraNotes.bookmark.statUnique') }}</span>
+              </div>
+              <div class="bm-stat">
+                <span class="bm-stat-num">{{ bookmarkPreviewData.summary?.categories ?? 0 }}</span>
+                <span class="bm-stat-label">{{ t('memoraNotes.bookmark.statCategories') }}</span>
+              </div>
+              <div class="bm-stat">
+                <span class="bm-stat-num">{{ bookmarkPreviewData.summary?.domains ?? 0 }}</span>
+                <span class="bm-stat-label">{{ t('memoraNotes.bookmark.statDomains') }}</span>
+              </div>
+              <div class="bm-stat">
+                <span class="bm-stat-num">{{ bookmarkPreviewData.summary?.duplicate_entries ?? 0 }}</span>
+                <span class="bm-stat-label">{{ t('memoraNotes.bookmark.statDuplicates') }}</span>
+              </div>
+            </div>
+            <p v-if="bookmarkPreviewData.source?.filename" class="bm-muted bm-file">
+              {{ bookmarkPreviewData.source.filename }} · {{ bookmarkScopeLabel(bookmarkPreviewData.source.effective_scope) }}
+            </p>
+
+            <template v-if="bookmarkPreviewData.categories?.length">
+              <p class="bm-label">{{ t('memoraNotes.bookmark.categoryList') }}</p>
+              <ul class="bm-cats">
+                <li v-for="c in bookmarkPreviewData.categories" :key="c.name" class="bm-cat">
+                  <div class="bm-cat-top">
+                    <span class="bm-cat-name">{{ c.name }}</span>
+                    <span class="bm-cat-count">{{ c.count ?? 0 }}</span>
+                  </div>
+                  <div class="bm-cat-bar">
+                    <span class="bm-cat-fill" :style="{ width: categoryShare(c) }" />
+                  </div>
+                </li>
+              </ul>
+            </template>
+
+            <template v-if="bookmarkPreviewData.planned_notes?.length">
+              <p class="bm-label">{{ t('memoraNotes.bookmark.planTitle', { count: bookmarkPreviewData.planned_notes.length }) }}</p>
+              <ul class="bm-plan-list">
+                <li v-for="n in bookmarkPreviewData.planned_notes" :key="n.title" class="bm-plan-row">
+                  <span class="bm-plan-title">{{ n.title }}</span>
+                  <span class="bm-muted">{{ n.bookmark_count ?? 0 }}</span>
+                </li>
+              </ul>
+            </template>
+
+            <template v-if="qualityItems.length">
+              <p class="bm-label">{{ t('memoraNotes.bookmark.qualityTitle') }}</p>
+              <ul class="bm-quality">
+                <li v-for="q in qualityItems" :key="q.key" class="bm-quality-item">
+                  <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                  <span>{{ q.text }}</span>
+                </li>
+              </ul>
+            </template>
+
+            <p v-if="bookmarkError" class="bm-error" role="alert" data-testid="memora-bookmark-error">{{ bookmarkError }}</p>
+            <div class="bm-actions">
+              <button
+                type="button"
+                class="btn primary"
+                data-testid="memora-bookmark-import-btn"
+                :disabled="bookmarkImporting"
+                @click="runBookmarkImport"
+              >
+                {{ bookmarkImporting ? t('memoraNotes.bookmark.importing') : t('memoraNotes.bookmark.import') }}
+              </button>
+              <button
+                type="button"
+                class="btn"
+                data-testid="memora-bookmark-reset"
+                :disabled="bookmarkImporting"
+                @click="resetBookmarkPreview"
+              >
+                {{ t('memoraNotes.bookmark.reselect') }}
+              </button>
+            </div>
+          </div>
+        </template>
+      </div>
+    </BottomSheet>
   </div>
 </template>
 
@@ -429,11 +804,17 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import HeaderActionsPortal from '../../components/layout/HeaderActionsPortal.vue'
+import BottomSheet from '../../components/base/BottomSheet.vue'
 import { EmptyState, Skeleton } from '../../components'
 import { useToast } from '../../composables/useToast'
 import { useApiError } from '../../composables/useApiError'
+import { ApiError } from '../../api/http'
 import {
   memoraNotesApi,
+  type MemoraBookmarkImportResult,
+  type MemoraBookmarkMode,
+  type MemoraBookmarkPreview,
+  type MemoraBookmarkScope,
   type MemoraHistory,
   type MemoraMemoryHit,
   type MemoraMemoryItem,
@@ -442,6 +823,7 @@ import {
   type MemoraRevision,
   type MemoraStructure,
 } from '../../api/memora-notes'
+import { diffWikiStats, diffWikiText, renderWikiContent } from './wiki-content'
 
 defineOptions({ name: 'MemoraNotesView' })
 
@@ -464,6 +846,10 @@ const collapsedGroups = reactive<Record<string, boolean>>({})
 const lifecycleFilter = ref<LifecycleFilter>('all')
 const kbFilter = ref<string>(ALL)
 const tagFilter = ref('')
+/** 二次展开：筛选 chips 默认收起。 */
+const filtersOpen = ref(false)
+/** 列表排序：最近更新（默认）/ 按标题。 */
+const sortMode = ref<'recent' | 'title'>('recent')
 
 const q = ref('')
 const searchMode = ref(false)
@@ -483,6 +869,24 @@ const history = ref<MemoraRevision[]>([])
 const historicalPreview = ref<MemoraNoteDetail | null>(null)
 const restoreConfirm = ref(0)
 const restoring = ref(false)
+/** WIKI 目录浮层。 */
+const tocOpen = ref(false)
+
+// ── 浏览器收藏夹导入 ─────────────────────────────────────────────────────
+const bookmarkOpen = ref(false)
+const bookmarkFileInput = ref<HTMLInputElement | null>(null)
+const bookmarkFile = ref<File | null>(null)
+const bookmarkFileName = ref('')
+const bookmarkPasteOpen = ref(false)
+const bookmarkPasteText = ref('')
+const bookmarkScope = ref<MemoraBookmarkScope>('all')
+const bookmarkMode = ref<MemoraBookmarkMode>('categories')
+const bookmarkDedupe = ref(true)
+const bookmarkPreviewing = ref(false)
+const bookmarkPreviewData = ref<MemoraBookmarkPreview | null>(null)
+const bookmarkImporting = ref(false)
+const bookmarkResult = ref<MemoraBookmarkImportResult | null>(null)
+const bookmarkError = ref('')
 
 // ── 记忆分区 ─────────────────────────────────────────────────────────────
 const memories = ref<MemoraMemoryItem[]>([])
@@ -574,13 +978,24 @@ async function refreshAll() {
   if (detailId.value && detail.value) await reloadDetailHead()
 }
 
+/** 排序副本：最近更新倒序 / 标题升序。 */
+function sortNotes(list: MemoraNoteItem[]): MemoraNoteItem[] {
+  const arr = [...list]
+  if (sortMode.value === 'title') {
+    arr.sort((a, b) => (a.title || '').localeCompare(b.title || ''))
+  } else {
+    arr.sort((a, b) => (Date.parse(b.updated_at || '') || 0) - (Date.parse(a.updated_at || '') || 0))
+  }
+  return arr
+}
+
 /** 结构树按当前筛选（生命周期 / 笔记本 / 标签）过滤后的分组。 */
 const visibleGroups = computed(() => {
   const groups = structure.value?.groups || []
   return groups
     .filter((g) => kbFilter.value === ALL || g.id === kbFilter.value)
     .map((g) => {
-      const notes = g.notes.filter((n) => noteMatchesFilters(n))
+      const notes = sortNotes(g.notes.filter((n) => noteMatchesFilters(n)))
       return { ...g, notes, count: notes.length }
     })
     .filter((g) => g.notes.length > 0)
@@ -617,7 +1032,7 @@ function setTag(tag: string) {
 }
 
 /** 搜索结果的本地兜底过滤（未分组 kb_id='' 无法放进服务端 kb_id 参数）。 */
-const filteredSearchResults = computed(() => searchResults.value.filter((n) => noteMatchesFilters(n)))
+const filteredSearchResults = computed(() => sortNotes(searchResults.value.filter((n) => noteMatchesFilters(n))))
 
 async function runNoteSearch() {
   if (searchLoading.value) return
@@ -759,6 +1174,50 @@ const canRestorePreview = computed(() => {
 /** 预览历史版本时，详情区显示的正文/标题（有预览用预览，否则用 head）。 */
 const shownDetail = computed(() => historicalPreview.value || detail.value)
 
+/** 当前（head）版本号：历史列表的「当前版本」标记与差异标题共用。 */
+const currentRevision = computed(() => detail.value?.revision || detail.value?.current_version || 0)
+
+/** WIKI 阅读排版：白名单清洗后的 HTML + 标题目录（无 HTML 时回退纯文本）。 */
+const detailWiki = computed(() => renderWikiContent(shownDetail.value?.html, shownDetail.value?.plain_text))
+
+/** 版本差异用的纯文本：优先 plain_text，缺失时从 HTML 粗提。 */
+function detailPlainText(n?: MemoraNoteDetail | null): string {
+  if (!n) return ''
+  if (n.plain_text) return n.plain_text
+  return (n.html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6]|tr|blockquote|pre)>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+/** 历史版本（旧）→ 当前版本（新）的行级差异；完全一致返回空。 */
+const diffLines = computed(() => {
+  if (!historicalPreview.value || !detail.value) return []
+  const oldText = detailPlainText(historicalPreview.value)
+  const newText = detailPlainText(detail.value)
+  if (oldText === newText) return []
+  return diffWikiText(oldText, newText)
+})
+const visibleDiffLines = computed(() => diffLines.value.filter((l) => l.type !== 'same'))
+const diffStats = computed(() => diffWikiStats(diffLines.value))
+
+/** 目录跳转：先关浮层（等过渡结束），再滚动到对应标题。 */
+function scrollToHeading(id: string) {
+  tocOpen.value = false
+  window.setTimeout(() => {
+    const el = document.getElementById(id)
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, 200)
+}
+
 async function onRestoreClick() {
   const snap = historicalPreview.value
   if (!snap || !snap.revision || restoring.value) return
@@ -853,6 +1312,178 @@ function switchTab(next: 'notes' | 'memories') {
     void loadMemories()
   }
 }
+
+// ── 浏览器收藏夹导入 ─────────────────────────────────────────────────────
+function openBookmarkSheet() {
+  resetBookmarkState()
+  bookmarkOpen.value = true
+}
+
+function resetBookmarkState() {
+  bookmarkFile.value = null
+  bookmarkFileName.value = ''
+  bookmarkPasteOpen.value = false
+  bookmarkPasteText.value = ''
+  bookmarkScope.value = 'all'
+  bookmarkMode.value = 'categories'
+  bookmarkDedupe.value = true
+  bookmarkPreviewing.value = false
+  bookmarkPreviewData.value = null
+  bookmarkImporting.value = false
+  bookmarkResult.value = null
+  bookmarkError.value = ''
+  if (bookmarkFileInput.value) bookmarkFileInput.value.value = ''
+}
+
+function closeBookmarkSheet() {
+  bookmarkOpen.value = false
+}
+
+function onBookmarkSheetClosed() {
+  resetBookmarkState()
+}
+
+function pickBookmarkFile() {
+  bookmarkFileInput.value?.click()
+}
+
+function onBookmarkFileChange(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files && input.files[0]
+  if (!file) return
+  bookmarkFile.value = file
+  bookmarkFileName.value = file.name || 'Bookmarks'
+  bookmarkError.value = ''
+  bookmarkPreviewData.value = null
+  bookmarkResult.value = null
+}
+
+function applyBookmarkPaste() {
+  const text = bookmarkPasteText.value.trim()
+  if (!text) {
+    bookmarkError.value = t('memoraNotes.bookmark.pasteEmpty')
+    return
+  }
+  const isHtml = /<a\s|<dl\b|<!doctype/i.test(text)
+  bookmarkFile.value = new File([text], isHtml ? 'Bookmarks.html' : 'Bookmarks.json', {
+    type: isHtml ? 'text/html' : 'application/json',
+  })
+  bookmarkFileName.value = isHtml ? 'Bookmarks.html' : 'Bookmarks.json'
+  bookmarkPasteOpen.value = false
+  bookmarkError.value = ''
+  bookmarkPreviewData.value = null
+  bookmarkResult.value = null
+}
+
+function bookmarkErrorText(e: unknown, failKey: 'previewFailed' | 'importFailed'): string {
+  if (e instanceof ApiError && e.status === 404) {
+    return t('memoraNotes.bookmark.upstreamMissing')
+  }
+  return apiError(e, t(`memoraNotes.bookmark.${failKey}`))
+}
+
+async function runBookmarkPreview() {
+  if (bookmarkPreviewing.value) return
+  const file = bookmarkFile.value
+  if (!file) {
+    bookmarkError.value = t('memoraNotes.bookmark.needFile')
+    return
+  }
+  bookmarkPreviewing.value = true
+  bookmarkError.value = ''
+  bookmarkPreviewData.value = null
+  bookmarkResult.value = null
+  try {
+    bookmarkPreviewData.value = await memoraNotesApi.bookmarkPreview(file, {
+      scope: bookmarkScope.value,
+      mode: bookmarkMode.value,
+      dedupe: bookmarkDedupe.value,
+    })
+  } catch (e) {
+    bookmarkError.value = bookmarkErrorText(e, 'previewFailed')
+  } finally {
+    bookmarkPreviewing.value = false
+  }
+}
+
+async function runBookmarkImport() {
+  if (bookmarkImporting.value || !bookmarkPreviewData.value) return
+  const file = bookmarkFile.value
+  if (!file) {
+    bookmarkError.value = t('memoraNotes.bookmark.needFile')
+    return
+  }
+  bookmarkImporting.value = true
+  bookmarkError.value = ''
+  try {
+    const res = await memoraNotesApi.bookmarkImport(file, {
+      scope: bookmarkScope.value,
+      mode: bookmarkMode.value,
+      dedupe: bookmarkDedupe.value,
+    })
+    bookmarkResult.value = res
+    if (res.kb_id) kbFilter.value = res.kb_id
+    await loadStructure()
+  } catch (e) {
+    bookmarkError.value = bookmarkErrorText(e, 'importFailed')
+  } finally {
+    bookmarkImporting.value = false
+  }
+}
+
+function resetBookmarkPreview() {
+  bookmarkPreviewData.value = null
+  bookmarkResult.value = null
+  bookmarkError.value = ''
+}
+
+function viewImportedNotebook() {
+  if (bookmarkResult.value?.kb_id) kbFilter.value = bookmarkResult.value.kb_id
+  searchMode.value = false
+  q.value = ''
+  lifecycleFilter.value = 'all'
+  tagFilter.value = ''
+  closeBookmarkSheet()
+  void loadStructure()
+}
+
+/** 分类分布条宽度（按占预览总数比例，至少 2% 可见）。 */
+function categoryShare(c: { count?: number }): string {
+  const total = bookmarkPreviewData.value?.summary?.total ?? 0
+  const count = c.count ?? 0
+  const pct = total > 0 ? (count / total) * 100 : 0
+  return `${Math.max(2, Math.min(100, Math.round(pct)))}%`
+}
+
+/** 预览里的 effective_scope 原始值 → 本地化标签。 */
+function bookmarkScopeLabel(scope?: string): string {
+  return scope === 'all'
+    ? t('memoraNotes.bookmark.scopeAll')
+    : t('memoraNotes.bookmark.scopeBar')
+}
+
+/** 质量检查条目（只列非零项）。 */
+const qualityItems = computed<{ key: string; text: string }[]>(() => {
+  const q = bookmarkPreviewData.value?.quality
+  if (!q) return []
+  const len = (v: unknown) => (Array.isArray(v) ? v.length : typeof v === 'number' ? v : 0)
+  const items: { key: string; text: string }[] = []
+  const dup = len(q.duplicate_groups)
+  if (dup) items.push({ key: 'dup', text: t('memoraNotes.bookmark.qualityDuplicates', { count: dup }) })
+  const nonWeb = len(q.non_web_links)
+  if (nonWeb) items.push({ key: 'nonweb', text: t('memoraNotes.bookmark.qualityNonWeb', { count: nonWeb }) })
+  const local = len(q.local_or_intranet_links)
+  if (local) items.push({ key: 'local', text: t('memoraNotes.bookmark.qualityLocal', { count: local }) })
+  const tracking = len(q.tracking_params_links)
+  if (tracking) items.push({ key: 'tracking', text: t('memoraNotes.bookmark.qualityTracking', { count: tracking }) })
+  const untitled = len(q.empty_title_links)
+  if (untitled) items.push({ key: 'untitled', text: t('memoraNotes.bookmark.qualityEmptyTitle', { count: untitled }) })
+  const invalid = len(q.invalid_url_links)
+  if (invalid) items.push({ key: 'invalid', text: t('memoraNotes.bookmark.qualityInvalid', { count: invalid }) })
+  const old = len(q.old_bookmarks_before_2018)
+  if (old) items.push({ key: 'old', text: t('memoraNotes.bookmark.qualityOld', { count: old }) })
+  return items
+})
 
 onMounted(async () => {
   await loadStructure()
@@ -959,7 +1590,7 @@ onMounted(async () => {
   cursor: pointer;
   padding: 6px 4px;
 }
-.btn-ghost .material-symbols-outlined { font-size: 18px; }
+.btn-ghost .material-symbols-outlined { font-size: var(--text-xl); }
 
 .chip-row {
   display: flex;
@@ -1134,7 +1765,14 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
   padding-top: var(--space-1);
+}
+.detail-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 .detail-tag {
   padding: 2px 8px;
@@ -1155,16 +1793,85 @@ onMounted(async () => {
   font-size: var(--text-xs);
   color: var(--text-muted);
 }
-.detail-content {
-  padding: var(--space-3);
+.wiki-content {
+  padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-card);
   font-size: var(--text-sm);
-  line-height: 1.65;
-  white-space: pre-wrap;
+  line-height: 1.75;
+  color: var(--text-primary);
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
+.wiki-content :deep(h1),
+.wiki-content :deep(h2),
+.wiki-content :deep(h3),
+.wiki-content :deep(h4),
+.wiki-content :deep(h5),
+.wiki-content :deep(h6) {
+  margin: var(--space-4) 0 var(--space-2);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+.wiki-content :deep(h1) { font-size: var(--text-xl); }
+.wiki-content :deep(h2) {
+  font-size: var(--text-lg);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.wiki-content :deep(h3) { font-size: var(--text-base); }
+.wiki-content :deep(h4),
+.wiki-content :deep(h5),
+.wiki-content :deep(h6) { font-size: var(--text-sm); }
+.wiki-content :deep(p) { margin: 0 0 var(--space-3); }
+.wiki-content :deep(ul),
+.wiki-content :deep(ol) {
+  margin: 0 0 var(--space-3);
+  padding-left: 1.35em;
+}
+.wiki-content :deep(li) { margin: 2px 0; }
+.wiki-content :deep(a) {
+  color: var(--brand-primary);
+  text-decoration: underline;
+  word-break: break-all;
+}
+.wiki-content :deep(a.wiki-link-plain) {
+  color: inherit;
+  text-decoration: none;
+}
+.wiki-content :deep(strong), .wiki-content :deep(b) { font-weight: 700; }
+.wiki-content :deep(code) {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  font-size: 0.92em;
+}
+.wiki-content :deep(pre) {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  overflow-x: auto;
+  white-space: pre;
+  font-size: var(--text-xs);
+}
+.wiki-content :deep(pre code) { padding: 0; background: transparent; }
+.wiki-content :deep(blockquote) {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--brand-primary);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--brand-bg);
+  color: var(--text-secondary);
+}
+.wiki-content :deep(hr) {
+  margin: var(--space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.wiki-content :deep(.wiki-heading) { scroll-margin-top: var(--space-4); }
 .detail-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1212,7 +1919,7 @@ onMounted(async () => {
 .history-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .history-title { font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-meta { font-size: var(--text-xs); color: var(--text-muted); }
-.history-chevron { font-size: 18px; color: var(--text-muted); }
+.history-chevron { font-size: var(--text-xl); color: var(--text-muted); }
 .restore-btn { align-self: flex-start; }
 
 .sr-only {
@@ -1226,4 +1933,366 @@ onMounted(async () => {
   white-space: nowrap;
   border: 0;
 }
+
+/* 二次展开：筛选折叠（2026-12-23 第一波极简） */
+.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.filter-toggle .material-symbols-outlined {
+  font-size: var(--text-xl);
+}
+
+.filter-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--brand-primary);
+}
+
+.filter-fold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ── 版本差异（历史 → 当前） ── */
+.diff-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+.diff-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.diff-title { font-size: var(--text-xs); font-weight: 700; color: var(--text-secondary); }
+.diff-stats { display: inline-flex; gap: var(--space-2); font-size: var(--text-xs); font-weight: 600; }
+.diff-stat.added { color: var(--success); }
+.diff-stat.removed { color: var(--danger); }
+.diff-same { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
+.diff-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.diff-line {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  word-break: break-word;
+}
+.diff-line.added { background: var(--success-bg); }
+.diff-line.removed { background: var(--danger-bg); }
+.diff-mark { flex-shrink: 0; font-weight: 700; }
+.diff-line.added .diff-mark { color: var(--success); }
+.diff-line.removed .diff-mark { color: var(--danger); }
+.history-current {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--brand-bg);
+  color: var(--brand-primary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+/* ── 笔记本横排 + 排序工具栏 ── */
+.nb-row { gap: var(--space-2); }
+.nb-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.nb-chip .material-symbols-outlined { font-size: var(--text-lg); }
+.nb-chip.active {
+  border-color: var(--brand-primary);
+  background: var(--brand-bg);
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+.nb-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.nb-count {
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.nb-chip.active .nb-count { background: var(--bg-card); color: var(--brand-primary); }
+
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.sort-chips {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+.sort-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sort-chip .material-symbols-outlined { font-size: var(--text-md); }
+.sort-chip.active {
+  background: var(--bg-card);
+  color: var(--brand-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.bm-inline { min-height: 32px; padding: 0 10px; font-size: var(--text-xs); gap: 4px; }
+.bm-inline .material-symbols-outlined { font-size: var(--text-lg); }
+.bm-empty { align-self: center; margin-top: calc(var(--space-3) * -1); gap: 4px; }
+.bm-empty .material-symbols-outlined { font-size: var(--text-xl); }
+
+/* ── 目录浮层 ── */
+.toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.toc-item {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.toc-item:active { background: var(--bg-hover, var(--bg-subtle)); }
+.toc-l2 .toc-item { padding-left: 20px; font-size: var(--text-xs); color: var(--text-secondary); }
+.toc-l3 .toc-item { padding-left: 34px; font-size: var(--text-xs); color: var(--text-secondary); }
+.toc-l4 .toc-item,
+.toc-l5 .toc-item,
+.toc-l6 .toc-item { padding-left: 46px; font-size: var(--text-xs); color: var(--text-muted); }
+
+/* ── 收藏夹导入浮层 ── */
+.bm-sheet { display: flex; flex-direction: column; gap: var(--space-3); }
+.bm-intro { margin: 0; font-size: var(--text-xs); line-height: 1.55; color: var(--text-muted); }
+.bm-pick { display: flex; flex-direction: column; gap: var(--space-2); }
+.bm-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 96px;
+  padding: var(--space-3);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.bm-drop .material-symbols-outlined { font-size: 28px; color: var(--brand-primary); }
+.bm-drop-title { font-size: var(--text-sm); font-weight: 600; word-break: break-all; text-align: center; }
+.bm-drop-hint { font-size: var(--text-xs); color: var(--text-muted); }
+.bm-paste-toggle { align-self: flex-start; }
+.link-btn {
+  border: none;
+  background: transparent;
+  color: var(--brand-primary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+}
+.bm-paste { display: flex; flex-direction: column; gap: var(--space-2); }
+.bm-textarea {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  font-family: inherit;
+  resize: vertical;
+}
+.bm-section { display: flex; flex-direction: column; gap: var(--space-2); }
+.bm-section-title { margin: 0; font-size: var(--text-sm); font-weight: 700; }
+.bm-label { margin: var(--space-1) 0 0; font-size: var(--text-xs); font-weight: 600; color: var(--text-muted); }
+.bm-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.bm-seg-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.bm-seg-btn.active {
+  border-color: var(--brand-primary);
+  background: var(--brand-bg);
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+.bm-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.bm-check input { width: 18px; height: 18px; accent-color: var(--brand-primary); }
+.bm-primary { width: 100%; min-height: 44px; margin-top: var(--space-1); }
+.bm-error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.bm-muted { font-size: var(--text-xs); color: var(--text-muted); }
+.bm-file { word-break: break-all; }
+.bm-preview, .bm-result { display: flex; flex-direction: column; gap: var(--space-3); }
+.bm-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.bm-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-2) 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+.bm-stat-num { font-size: var(--text-lg); font-weight: 700; color: var(--brand-primary); }
+.bm-stat-label { font-size: var(--text-xs); color: var(--text-muted); }
+.bm-cats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.bm-cat { display: flex; flex-direction: column; gap: 4px; }
+.bm-cat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+}
+.bm-cat-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bm-cat-count { color: var(--text-muted); flex-shrink: 0; }
+.bm-cat-bar { height: 6px; border-radius: var(--radius-full); background: var(--bg-subtle); overflow: hidden; }
+.bm-cat-fill { display: block; height: 100%; border-radius: var(--radius-full); background: var(--brand-primary); }
+.bm-plan-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.bm-plan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-xs);
+}
+.bm-plan-row:last-child { border-bottom: none; }
+.bm-plan-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.bm-plan-meta { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.bm-quality { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.bm-quality-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.bm-quality-item .material-symbols-outlined {
+  font-size: var(--text-md);
+  color: var(--warning);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.bm-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+.bm-actions .btn { flex: 1; min-width: 120px; min-height: 42px; }
+.bm-result-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--success);
+}
+.bm-result-title .material-symbols-outlined { font-size: 20px; }
+.bm-result-summary { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); }
 </style>

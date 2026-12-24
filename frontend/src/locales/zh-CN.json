@@ -101,7 +101,8 @@
     "flashcards": "闪卡",
     "messages": "消息",
     "calendar": "日历",
-    "accBoard": "ACC 看板"
+    "accBoard": "ACC 看板",
+    "knowledge": "知识"
   },
   "routes": {
     "login": "登录",
@@ -608,13 +609,14 @@
     "action": {
       "newNote": "新建笔记",
       "startMeeting": "开始会议",
-      "record": "录音记一笔"
+      "record": "录音记一笔",
+      "expandFilters": "筛选"
     },
     "link": {
       "allNotes": "全部笔记",
       "allMeetings": "全部会议",
       "allPkm": "打开 PKM",
-      "memora": "记忆库"
+      "memora": "个人知识库"
     },
     "empty": {
       "title": "还没有笔记",
@@ -630,6 +632,10 @@
     "count": {
       "notes": "{count} 条笔记",
       "meetings": "{count} 场会议"
+    },
+    "hero": {
+      "title": "知识与笔记",
+      "summary": "笔记 {notes} · 会议 {meetings} · PKM {pkm}"
     }
   },
   "messagesHub": {
@@ -638,16 +644,23 @@
       "all": "全部",
       "email": "邮件",
       "rss": "订阅",
-      "task": "任务"
+      "task": "任务",
+      "title": "筛选与视图",
+      "sources": "来源",
+      "quickActions": "快捷操作",
+      "active": "当前来看：{name}"
     },
     "action": {
       "markAllRead": "全部已读",
       "openMail": "打开邮箱",
-      "manageFeeds": "管理订阅"
+      "manageFeeds": "管理订阅",
+      "openFilter": "筛选与视图"
     },
     "empty": {
       "title": "没有新消息",
-      "hint": "重要邮件、订阅新闻和任务消息会汇总到这里"
+      "hint": "重要邮件、订阅新闻和任务消息会汇总到这里",
+      "filtered": "这个分类下没有消息",
+      "filteredHint": "切回「全部」即可查看所有消息"
     },
     "badge": {
       "important": "重要"
@@ -661,6 +674,25 @@
     "view": {
       "label": "查看方式",
       "timeline": "时间线"
+    },
+    "hero": {
+      "eyebrow": "今日消息",
+      "title": "消息中心",
+      "summary": "共 {total} 条 · 未读 {unread} 条"
+    },
+    "search": {
+      "placeholder": "搜索消息标题或摘要…",
+      "clear": "清除",
+      "results": "筛出 {count} 条",
+      "empty": "没有匹配的消息",
+      "emptyHint": "换个关键词，或切换到其他分类"
+    },
+    "category": {
+      "unread": "未读",
+      "important": "重要"
+    },
+    "categories": {
+      "label": "消息分类"
     }
   },
   "timefmt": {
@@ -726,7 +758,9 @@
       "history": "版本历史",
       "restore": "恢复到此版本",
       "confirmRestore": "确认恢复到 r{rev}",
-      "retry": "重试"
+      "retry": "重试",
+      "toc": "目录",
+      "importBookmarks": "导入收藏夹"
     },
     "searchPlaceholder": "搜索云端笔记标题或正文…",
     "memorySearchPlaceholder": "语义检索记忆…",
@@ -765,7 +799,12 @@
       "historyLoading": "加载历史版本…",
       "historyEmpty": "还没有历史版本",
       "previewBanner": "正在查看历史版本 r{rev}",
-      "restoreDone": "已恢复到 r{from}（新版本 r{to}）"
+      "restoreDone": "已恢复到 r{from}（新版本 r{to}）",
+      "historyCurrent": "当前版本",
+      "diffTitle": "与当前版本 r{rev} 的差异",
+      "diffSame": "与当前版本内容一致",
+      "diffAdded": "新增 {count} 行",
+      "diffRemoved": "删除 {count} 行"
     },
     "lifecycle": {
       "active": "活跃",
@@ -783,6 +822,69 @@
     "memoriesFailed": "加载记忆失败",
     "memorySearchFailed": "检索记忆失败",
     "ungrouped": "未分组",
-    "memoryFallback": "记忆"
+    "memoryFallback": "记忆",
+    "toc": {
+      "title": "目录",
+      "empty": "这篇笔记没有标题"
+    },
+    "sort": {
+      "label": "排序",
+      "recent": "最近更新",
+      "title": "按标题"
+    },
+    "notebook": {
+      "label": "笔记本"
+    },
+    "bookmark": {
+      "title": "导入浏览器收藏夹",
+      "intro": "支持 Chrome / Edge 导出的 Bookmarks JSON 或书签 HTML（≤8 MiB）。自动归类为分析报告与分类笔记；重复导入会更新已有笔记并生成新版本。",
+      "pickFile": "选择书签文件",
+      "pasteToggle": "或粘贴书签文件内容",
+      "pastePlaceholder": "粘贴 Bookmarks JSON 或书签 HTML…",
+      "pasteApply": "使用内容",
+      "pasteEmpty": "请先粘贴书签文件内容",
+      "fileSelected": "已选择：{name}",
+      "options": "导入选项",
+      "scopeLabel": "范围",
+      "scopeAll": "全部书签",
+      "scopeBar": "仅书签栏",
+      "modeLabel": "组织方式",
+      "modeCategories": "总览 + 分类笔记",
+      "modeOverview": "仅总览报告",
+      "modeSingle": "仅单篇笔记",
+      "dedupe": "合并重复链接",
+      "preview": "分析预览",
+      "previewing": "分析中…",
+      "previewTitle": "分析结果",
+      "statTotal": "书签",
+      "statUnique": "去重链接",
+      "statCategories": "分类",
+      "statDomains": "域名",
+      "statDuplicates": "重复条目",
+      "categoryList": "分类分布",
+      "planTitle": "将生成 {count} 篇笔记",
+      "qualityTitle": "质量提醒",
+      "qualityDuplicates": "重复链接 {count} 组",
+      "qualityNonWeb": "非网页链接 {count}",
+      "qualityLocal": "本机或内网链接 {count}",
+      "qualityTracking": "带跟踪参数 {count}",
+      "qualityEmptyTitle": "无标题链接 {count}",
+      "qualityInvalid": "无效链接 {count}",
+      "qualityOld": "2018 年前收藏 {count}",
+      "import": "导入记忆库",
+      "importing": "导入中…",
+      "resultTitle": "导入完成",
+      "resultSummary": "新建 {created} · 更新 {updated} · 移除 {removed}",
+      "resultActionCreated": "新建",
+      "resultActionUpdated": "更新",
+      "resultViewNotebook": "查看导入的笔记本",
+      "close": "完成",
+      "needFile": "请选择文件或粘贴书签内容",
+      "previewFailed": "分析失败",
+      "importFailed": "导入失败",
+      "upstreamMissing": "记忆库暂未提供收藏夹导入接口",
+      "retry": "重试",
+      "reselect": "重新选择"
+    }
   }
 }

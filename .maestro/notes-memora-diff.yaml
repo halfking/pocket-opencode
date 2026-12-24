@@ -1,0 +1,77 @@
+# Maestro 真机功能流 · 同一知识的新旧管理（版本差异预览，2026-12-23）
+#
+# 覆盖（WIKI/电子笔记本改造新增能力）：
+#   ① 记忆库笔记详情（WIKI 排版）可读
+#   ② 版本历史列出当前版本标记与历史版本
+#   ③ 点历史版本 r3（旧正文）→ 预览 banner「正在查看历史版本 r3」
+#   ④ 出现「与当前版本 rN 的差异」卡片（新增/删除统计或「内容一致」）
+#   ⑤ 「恢复到此版本」两步确认入口可见（本 flow 不执行恢复，避免污染既有版本链）
+#
+# 前置：
+#   · 已跑过 .maestro/notes-memora.yaml（MaestroMemoraNote 已同步到当前用户项目）
+#   · 走 scripts/maestro-run.mjs 启动（preflight 登录 + 解锁）
+appId: com.kaixuan.opencode.pocket
+---
+- extendedWaitUntil:
+    visible: ".*打开菜单.*|.*Open menu.*"
+    timeout: 60000
+
+- tapOn: "知识|Knowledge"
+- extendedWaitUntil:
+    visible: ".*全部笔记.*|.*新建笔记.*|.*录音记一笔.*|.*解锁本地数据.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+- runFlow:
+    when:
+      visible: ".*全部笔记.*"
+    commands:
+      - tapOn: "全部笔记"
+- extendedWaitUntil:
+    visible: ".*打开记忆库.*|.*同步到记忆库.*"
+    timeout: 25000
+- tapOn: "打开记忆库"
+- extendedWaitUntil:
+    visible: ".*共 \\d+ 条笔记.*|.*加载记忆库失败.*"
+    timeout: 30000
+- assertVisible: ".*MaestroMemoraNote.*"
+- tapOn: ".*MaestroMemoraNote.*"
+- extendedWaitUntil:
+    visible: ".*定位：.*|.*加载笔记详情失败.*"
+    timeout: 20000
+- takeScreenshot: "notes-memora-diff-00-detail"
+
+- tapOn: "版本历史"
+- extendedWaitUntil:
+    visible: ".*版本历史.*|.*还没有历史版本.*|.*加载版本历史失败.*"
+    timeout: 15000
+- takeScreenshot: "notes-memora-diff-01-history"
+
+# 预览 r3（历史版本、旧正文 v1）：有 r3 才继续（只有单一版本时流程到历史列表为止）
+# 注意：不要用 `.*r1.*` / `^r1$`——前者会误命中 r3 项里的描述「restore from r1」，
+# 后者在 WebView 无障碍树里不是独立节点（实测都不稳）；`.*r3.*` 唯一命中 r3 项。
+- runFlow:
+    when:
+      visible: ".*r3.*"
+    commands:
+      - tapOn: ".*r3.*"
+      - extendedWaitUntil:
+          visible: ".*正在查看历史版本 r3.*"
+          timeout: 15000
+      - assertVisible: ".*与当前版本 r\\d+ 的差异.*|.*当前版本内容一致.*"
+      - takeScreenshot: "notes-memora-diff-02-preview-diff"
+      # 「恢复到此版本」在历史列表底部，预览态才出现 → 需滚到可见再断言
+      - scrollUntilVisible:
+          element:
+            text: ".*恢复到此版本.*"
+          direction: DOWN
+          timeout: 8000
+      - assertVisible: ".*恢复到此版本.*"

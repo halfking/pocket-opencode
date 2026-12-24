@@ -88,7 +88,8 @@
     "flashcards": "Cartões de memorização",
     "messages": "Mensagens",
     "calendar": "Calendário",
-    "accBoard": "Painel ACC"
+    "accBoard": "Painel ACC",
+    "knowledge": "Conhecimento"
   },
   "routes": {
     "login": "Entrar",
@@ -563,13 +564,14 @@
     "action": {
       "newNote": "Nova nota",
       "startMeeting": "Iniciar reunião",
-      "record": "Gravar uma nota"
+      "record": "Gravar uma nota",
+      "expandFilters": "Filtrar"
     },
     "link": {
       "allNotes": "Todas as notas",
       "allMeetings": "Todas as reuniões",
       "allPkm": "Abrir PKM",
-      "memora": "Memory library"
+      "memora": "Base de conhecimento"
     },
     "empty": {
       "title": "Ainda sem notas",
@@ -585,6 +587,10 @@
     "count": {
       "notes": "{count} notas",
       "meetings": "{count} reuniões"
+    },
+    "hero": {
+      "title": "Conhecimento e notas",
+      "summary": "{notes} notas · {meetings} reuniões · {pkm} PKM"
     }
   },
   "messagesHub": {
@@ -593,16 +599,23 @@
       "all": "Todos",
       "email": "E-mail",
       "rss": "Assinaturas",
-      "task": "Tarefas"
+      "task": "Tarefas",
+      "title": "Filtros e visualizações",
+      "sources": "Fontes",
+      "quickActions": "Ações rápidas",
+      "active": "Mostrando: {name}"
     },
     "action": {
       "markAllRead": "Marcar tudo como lido",
       "openMail": "Abrir e-mail",
-      "manageFeeds": "Gerenciar assinaturas"
+      "manageFeeds": "Gerenciar assinaturas",
+      "openFilter": "Filtros e visualizações"
     },
     "empty": {
       "title": "Nada novo",
-      "hint": "E-mails importantes, notícias assinadas e tarefas chegam aqui"
+      "hint": "E-mails importantes, notícias assinadas e tarefas chegam aqui",
+      "filtered": "Nenhuma mensagem nesta categoria",
+      "filteredHint": "Volte para Todas para ver todas as mensagens"
     },
     "badge": {
       "important": "Importante"
@@ -616,6 +629,25 @@
     "view": {
       "label": "Visualização",
       "timeline": "Linha do tempo"
+    },
+    "hero": {
+      "eyebrow": "Mensagens de hoje",
+      "title": "Central de mensagens",
+      "summary": "{total} itens · {unread} não lidos"
+    },
+    "search": {
+      "placeholder": "Buscar mensagens…",
+      "clear": "Limpar",
+      "results": "{count} resultados",
+      "empty": "Nenhuma mensagem encontrada",
+      "emptyHint": "Tente outra palavra-chave ou troque a categoria"
+    },
+    "category": {
+      "unread": "Não lidas",
+      "important": "Importantes"
+    },
+    "categories": {
+      "label": "Categorias de mensagens"
     }
   },
   "timefmt": {
@@ -681,7 +713,9 @@
       "history": "Version history",
       "restore": "Restore this version",
       "confirmRestore": "Confirm restore to r{rev}",
-      "retry": "Retry"
+      "retry": "Retry",
+      "toc": "Índice",
+      "importBookmarks": "Importar favoritos"
     },
     "searchPlaceholder": "Search cloud note titles or content…",
     "memorySearchPlaceholder": "Semantic memory search…",
@@ -720,7 +754,12 @@
       "historyLoading": "Loading versions…",
       "historyEmpty": "No version history yet",
       "previewBanner": "Viewing historical version r{rev}",
-      "restoreDone": "Restored to r{from} (new version r{to})"
+      "restoreDone": "Restored to r{from} (new version r{to})",
+      "historyCurrent": "Atual",
+      "diffTitle": "Alterações em relação à atual r{rev}",
+      "diffSame": "Idêntico à versão atual",
+      "diffAdded": "{count} adicionadas",
+      "diffRemoved": "{count} removidas"
     },
     "lifecycle": {
       "active": "Active",
@@ -738,6 +777,69 @@
     "memoriesFailed": "Failed to load memories",
     "memorySearchFailed": "Memory search failed",
     "ungrouped": "Ungrouped",
-    "memoryFallback": "Memory"
+    "memoryFallback": "Memory",
+    "toc": {
+      "title": "Índice",
+      "empty": "Esta nota não tem títulos"
+    },
+    "sort": {
+      "label": "Ordenar",
+      "recent": "Recentes",
+      "title": "Título"
+    },
+    "notebook": {
+      "label": "Cadernos"
+    },
+    "bookmark": {
+      "title": "Importar favoritos do navegador",
+      "intro": "Suporta Bookmarks JSON ou HTML de favoritos do Chrome/Edge (≤8 MiB). Classifica automaticamente em relatório e notas por categoria; reimportar atualiza e cria nova versão.",
+      "pickFile": "Escolher arquivo de favoritos",
+      "pasteToggle": "Ou colar o conteúdo",
+      "pastePlaceholder": "Cole Bookmarks JSON ou HTML de favoritos…",
+      "pasteApply": "Usar este conteúdo",
+      "pasteEmpty": "Cole primeiro o conteúdo dos favoritos",
+      "fileSelected": "Arquivo escolhido: {name}",
+      "options": "Opções de importação",
+      "scopeLabel": "Escopo",
+      "scopeAll": "Todos os favoritos",
+      "scopeBar": "Somente barra de favoritos",
+      "modeLabel": "Organização",
+      "modeCategories": "Resumo + notas por categoria",
+      "modeOverview": "Somente relatório resumido",
+      "modeSingle": "Somente uma nota",
+      "dedupe": "Mesclar links duplicados",
+      "preview": "Analisar",
+      "previewing": "Analisando…",
+      "previewTitle": "Resultado da análise",
+      "statTotal": "Favoritos",
+      "statUnique": "Links únicos",
+      "statCategories": "Categorias",
+      "statDomains": "Domínios",
+      "statDuplicates": "Entradas duplicadas",
+      "categoryList": "Distribuição por categoria",
+      "planTitle": "{count} notas serão criadas",
+      "qualityTitle": "Avisos de qualidade",
+      "qualityDuplicates": "Links duplicados: {count} grupos",
+      "qualityNonWeb": "Links não web: {count}",
+      "qualityLocal": "Links locais/intranet: {count}",
+      "qualityTracking": "Com parâmetros de rastreio: {count}",
+      "qualityEmptyTitle": "Links sem título: {count}",
+      "qualityInvalid": "Links inválidos: {count}",
+      "qualityOld": "Salvos antes de 2018: {count}",
+      "import": "Importar para a biblioteca",
+      "importing": "Importando…",
+      "resultTitle": "Importação concluída",
+      "resultSummary": "Criadas {created} · Atualizadas {updated} · Removidas {removed}",
+      "resultActionCreated": "Criada",
+      "resultActionUpdated": "Atualizada",
+      "resultViewNotebook": "Ver caderno importado",
+      "close": "Concluir",
+      "needFile": "Escolha um arquivo ou cole o conteúdo",
+      "previewFailed": "Falha na análise",
+      "importFailed": "Falha na importação",
+      "upstreamMissing": "A biblioteca ainda não oferece importação de favoritos",
+      "retry": "Tentar novamente",
+      "reselect": "Escolher de novo"
+    }
   }
 }

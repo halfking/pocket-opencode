@@ -55,9 +55,9 @@ appId: com.kaixuan.opencode.pocket
 # 前置可复现：node scripts/tasks-crud-fixture.mjs（删掉上一轮同名任务，
 # 否则第 5 步的列表回显会假通过——功能彻底坏掉时断言照样绿）。
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 45000
-- assertVisible: "AI 工具"
+- assertVisible: "任务"
 - assertNotVisible: "密码登录"
 
 # ---- 1. 回任务看板 ----
@@ -69,7 +69,7 @@ appId: com.kaixuan.opencode.pocket
 #   · 每条 flow 之前 harness 都会复位到起点路由（START_ROUTE，默认 #/ai），
 #     且复位现在会**落回纯路由**（不带 __reflow / __afterunlock query），
 #     点当前 tab 就是同路由导航（vue-router 直接忽略）；
-#   · 本 flow 的第一条断言 `visible: "AI 工具"` 本身就是「已在首页」的自证
+#   · 本 flow 的第一条断言 `visible: "任务"` 本身就是「已在首页」的自证
 #     ——它恒过，说明起点本就是首页，那一下点击是**冗余**的。
 #
 # 而它不只是冗余，还是**竞态源**：实测（emulator-5556 / AOSP Android 14）
@@ -118,7 +118,7 @@ appId: com.kaixuan.opencode.pocket
 #   Android 上 Maestro 的 hideKeyboard 是**按返回键**实现的 ⇒ 它会顺带**导航回退**。
 #   本条 flow 的弹窗是 BottomSheet（贴底），而 App 在弹窗打开时按返回键的语义是
 #   **关掉弹窗**：软键盘还没起来（模拟器刚重启、输入法首启很慢）时，那一发返回键
-#   被 **App 的返回处理器**吃掉 ⇒ 弹窗直接没了、页面退回 AI 工具首页。
+#   被 **App 的返回处理器**吃掉 ⇒ 弹窗直接没了、页面退回 任务首页。
 #   于是下一条 `{"创建", enabled: true}` 必然红，而失败现场的树里
 #   **看不到任何创建表单**（只有首页的「暂无运行中的任务」和「+ 新任务」）。
 #   ⇒ 报错指向「创建按钮没解禁」，真因却是上一行自己加的 hideKeyboard。

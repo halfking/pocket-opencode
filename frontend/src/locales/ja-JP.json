@@ -88,7 +88,8 @@
     "flashcards": "フラッシュカード",
     "messages": "メッセージ",
     "calendar": "カレンダー",
-    "accBoard": "ACC ボード"
+    "accBoard": "ACC ボード",
+    "knowledge": "知識"
   },
   "routes": {
     "login": "ログイン",
@@ -584,13 +585,14 @@
     "action": {
       "newNote": "新規メモ",
       "startMeeting": "会議を開始",
-      "record": "録音でメモ"
+      "record": "録音でメモ",
+      "expandFilters": "フィルター"
     },
     "link": {
       "allNotes": "すべてのメモ",
       "allMeetings": "すべての会議",
       "allPkm": "PKM を開く",
-      "memora": "Memory library"
+      "memora": "個人ナレッジベース"
     },
     "empty": {
       "title": "まだメモがありません",
@@ -606,6 +608,10 @@
     "count": {
       "notes": "メモ {count} 件",
       "meetings": "会議 {count} 件"
+    },
+    "hero": {
+      "title": "知識とノート",
+      "summary": "ノート {notes} · 会議 {meetings} · PKM {pkm}"
     }
   },
   "messagesHub": {
@@ -614,16 +620,23 @@
       "all": "すべて",
       "email": "メール",
       "rss": "フィード",
-      "task": "タスク"
+      "task": "タスク",
+      "title": "フィルターと表示",
+      "sources": "ソース",
+      "quickActions": "クイック操作",
+      "active": "表示中：{name}"
     },
     "action": {
       "markAllRead": "すべて既読にする",
       "openMail": "メールを開く",
-      "manageFeeds": "フィードを管理"
+      "manageFeeds": "フィードを管理",
+      "openFilter": "フィルターと表示"
     },
     "empty": {
       "title": "新着はありません",
-      "hint": "重要なメール、購読ニュース、タスクの更新がここに集まります"
+      "hint": "重要なメール、購読ニュース、タスクの更新がここに集まります",
+      "filtered": "このカテゴリにメッセージはありません",
+      "filteredHint": "「すべて」に戻ると全メッセージを表示します"
     },
     "badge": {
       "important": "重要"
@@ -637,6 +650,25 @@
     "view": {
       "label": "表示形式",
       "timeline": "タイムライン"
+    },
+    "hero": {
+      "eyebrow": "今日のメッセージ",
+      "title": "メッセージセンター",
+      "summary": "全 {total} 件 · 未読 {unread} 件"
+    },
+    "search": {
+      "placeholder": "メッセージのタイトルや要約を検索…",
+      "clear": "クリア",
+      "results": "{count} 件一致",
+      "empty": "一致するメッセージがありません",
+      "emptyHint": "別のキーワードやカテゴリでお試しください"
+    },
+    "category": {
+      "unread": "未読",
+      "important": "重要"
+    },
+    "categories": {
+      "label": "メッセージ分類"
     }
   },
   "timefmt": {
@@ -702,7 +734,9 @@
       "history": "Version history",
       "restore": "Restore this version",
       "confirmRestore": "Confirm restore to r{rev}",
-      "retry": "Retry"
+      "retry": "Retry",
+      "toc": "目次",
+      "importBookmarks": "ブックマークを取り込む"
     },
     "searchPlaceholder": "Search cloud note titles or content…",
     "memorySearchPlaceholder": "Semantic memory search…",
@@ -741,7 +775,12 @@
       "historyLoading": "Loading versions…",
       "historyEmpty": "No version history yet",
       "previewBanner": "Viewing historical version r{rev}",
-      "restoreDone": "Restored to r{from} (new version r{to})"
+      "restoreDone": "Restored to r{from} (new version r{to})",
+      "historyCurrent": "現在",
+      "diffTitle": "現在の r{rev} との差分",
+      "diffSame": "現在のバージョンと内容は同じです",
+      "diffAdded": "{count} 行追加",
+      "diffRemoved": "{count} 行削除"
     },
     "lifecycle": {
       "active": "Active",
@@ -759,6 +798,69 @@
     "memoriesFailed": "Failed to load memories",
     "memorySearchFailed": "Memory search failed",
     "ungrouped": "Ungrouped",
-    "memoryFallback": "Memory"
+    "memoryFallback": "Memory",
+    "toc": {
+      "title": "目次",
+      "empty": "このノートに見出しはありません"
+    },
+    "sort": {
+      "label": "並び替え",
+      "recent": "更新順",
+      "title": "タイトル順"
+    },
+    "notebook": {
+      "label": "ノートブック"
+    },
+    "bookmark": {
+      "title": "ブラウザのブックマークを取り込む",
+      "intro": "Chrome / Edge が書き出した Bookmarks JSON またはブックマーク HTML（8 MiB 以下）に対応。レポートとカテゴリ別ノートに自動分類し、再取り込み時は更新して新しいバージョンを作成します。",
+      "pickFile": "ブックマークファイルを選択",
+      "pasteToggle": "または内容を貼り付け",
+      "pastePlaceholder": "Bookmarks JSON またはブックマーク HTML を貼り付け…",
+      "pasteApply": "この内容を使う",
+      "pasteEmpty": "先にブックマーク内容を貼り付けてください",
+      "fileSelected": "選択済み：{name}",
+      "options": "取り込みオプション",
+      "scopeLabel": "範囲",
+      "scopeAll": "すべてのブックマーク",
+      "scopeBar": "ブックマークバーのみ",
+      "modeLabel": "構成",
+      "modeCategories": "概要 + カテゴリ別ノート",
+      "modeOverview": "概要レポートのみ",
+      "modeSingle": "1 件のノートのみ",
+      "dedupe": "重複リンクをまとめる",
+      "preview": "分析プレビュー",
+      "previewing": "分析中…",
+      "previewTitle": "分析結果",
+      "statTotal": "ブックマーク",
+      "statUnique": "重複除去後",
+      "statCategories": "カテゴリ",
+      "statDomains": "ドメイン",
+      "statDuplicates": "重複項目",
+      "categoryList": "カテゴリ分布",
+      "planTitle": "{count} 件のノートを作成予定",
+      "qualityTitle": "品質チェック",
+      "qualityDuplicates": "重複リンク {count} 組",
+      "qualityNonWeb": "Web 以外のリンク {count}",
+      "qualityLocal": "ローカル / 社内リンク {count}",
+      "qualityTracking": "追跡パラメータ付き {count}",
+      "qualityEmptyTitle": "タイトルなし {count}",
+      "qualityInvalid": "無効なリンク {count}",
+      "qualityOld": "2018 年以前の保存 {count}",
+      "import": "メモリライブラリに取り込む",
+      "importing": "取り込み中…",
+      "resultTitle": "取り込み完了",
+      "resultSummary": "新規 {created} · 更新 {updated} · 削除 {removed}",
+      "resultActionCreated": "新規",
+      "resultActionUpdated": "更新",
+      "resultViewNotebook": "取り込んだノートブックを表示",
+      "close": "完了",
+      "needFile": "ファイルを選択するか内容を貼り付けてください",
+      "previewFailed": "分析に失敗しました",
+      "importFailed": "取り込みに失敗しました",
+      "upstreamMissing": "このメモリライブラリはブックマーク取り込みに未対応です",
+      "retry": "再試行",
+      "reselect": "選び直す"
+    }
   }
 }

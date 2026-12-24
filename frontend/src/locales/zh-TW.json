@@ -101,7 +101,8 @@
     "flashcards": "閃卡",
     "messages": "訊息",
     "calendar": "行事曆",
-    "accBoard": "ACC 看板"
+    "accBoard": "ACC 看板",
+    "knowledge": "知識"
   },
   "routes": {
     "login": "登入",
@@ -608,13 +609,14 @@
     "action": {
       "newNote": "新增筆記",
       "startMeeting": "開始會議",
-      "record": "錄音記一筆"
+      "record": "錄音記一筆",
+      "expandFilters": "篩選"
     },
     "link": {
       "allNotes": "全部筆記",
       "allMeetings": "全部會議",
       "allPkm": "開啟 PKM",
-      "memora": "Memory library"
+      "memora": "個人知識庫"
     },
     "empty": {
       "title": "尚無筆記",
@@ -630,6 +632,10 @@
     "count": {
       "notes": "{count} 條筆記",
       "meetings": "{count} 場會議"
+    },
+    "hero": {
+      "title": "知識與筆記",
+      "summary": "筆記 {notes} · 會議 {meetings} · PKM {pkm}"
     }
   },
   "messagesHub": {
@@ -638,16 +644,23 @@
       "all": "全部",
       "email": "郵件",
       "rss": "訂閱",
-      "task": "任務"
+      "task": "任務",
+      "title": "篩選與檢視",
+      "sources": "來源",
+      "quickActions": "快捷操作",
+      "active": "目前顯示：{name}"
     },
     "action": {
       "markAllRead": "全部標為已讀",
       "openMail": "開啟信箱",
-      "manageFeeds": "管理訂閱"
+      "manageFeeds": "管理訂閱",
+      "openFilter": "篩選與檢視"
     },
     "empty": {
       "title": "沒有新訊息",
-      "hint": "重要郵件、訂閱新聞與任務訊息會彙總到這裡"
+      "hint": "重要郵件、訂閱新聞與任務訊息會彙總到這裡",
+      "filtered": "這個分類沒有訊息",
+      "filteredHint": "切回「全部」即可查看所有訊息"
     },
     "badge": {
       "important": "重要"
@@ -661,6 +674,25 @@
     "view": {
       "label": "檢視方式",
       "timeline": "時間軸"
+    },
+    "hero": {
+      "eyebrow": "今日訊息",
+      "title": "訊息中心",
+      "summary": "共 {total} 則 · 未讀 {unread} 則"
+    },
+    "search": {
+      "placeholder": "搜尋訊息標題或摘要…",
+      "clear": "清除",
+      "results": "符合 {count} 則",
+      "empty": "找不到符合的訊息",
+      "emptyHint": "換個關鍵字或切換分類試試"
+    },
+    "category": {
+      "unread": "未讀",
+      "important": "重要"
+    },
+    "categories": {
+      "label": "訊息分類"
     }
   },
   "timefmt": {
@@ -726,7 +758,9 @@
       "history": "Version history",
       "restore": "Restore this version",
       "confirmRestore": "Confirm restore to r{rev}",
-      "retry": "Retry"
+      "retry": "Retry",
+      "toc": "目錄",
+      "importBookmarks": "匯入書籤"
     },
     "searchPlaceholder": "Search cloud note titles or content…",
     "memorySearchPlaceholder": "Semantic memory search…",
@@ -765,7 +799,12 @@
       "historyLoading": "Loading versions…",
       "historyEmpty": "No version history yet",
       "previewBanner": "Viewing historical version r{rev}",
-      "restoreDone": "Restored to r{from} (new version r{to})"
+      "restoreDone": "Restored to r{from} (new version r{to})",
+      "historyCurrent": "目前版本",
+      "diffTitle": "與目前版本 r{rev} 的差異",
+      "diffSame": "與目前版本內容一致",
+      "diffAdded": "新增 {count} 行",
+      "diffRemoved": "刪除 {count} 行"
     },
     "lifecycle": {
       "active": "Active",
@@ -783,6 +822,69 @@
     "memoriesFailed": "Failed to load memories",
     "memorySearchFailed": "Memory search failed",
     "ungrouped": "Ungrouped",
-    "memoryFallback": "Memory"
+    "memoryFallback": "Memory",
+    "toc": {
+      "title": "目錄",
+      "empty": "這則筆記沒有標題"
+    },
+    "sort": {
+      "label": "排序",
+      "recent": "最近更新",
+      "title": "依標題"
+    },
+    "notebook": {
+      "label": "筆記本"
+    },
+    "bookmark": {
+      "title": "匯入瀏覽器書籤",
+      "intro": "支援 Chrome / Edge 匯出的 Bookmarks JSON 或書籤 HTML（≤8 MiB）。自動歸類為分析報告與分類筆記；重複匯入會更新既有筆記並產生新版本。",
+      "pickFile": "選擇書籤檔案",
+      "pasteToggle": "或貼上書籤檔內容",
+      "pastePlaceholder": "貼上 Bookmarks JSON 或書籤 HTML…",
+      "pasteApply": "使用內容",
+      "pasteEmpty": "請先貼上書籤檔案內容",
+      "fileSelected": "已選擇：{name}",
+      "options": "匯入選項",
+      "scopeLabel": "範圍",
+      "scopeAll": "全部書籤",
+      "scopeBar": "僅書籤列",
+      "modeLabel": "組織方式",
+      "modeCategories": "總覽 + 分類筆記",
+      "modeOverview": "僅總覽報告",
+      "modeSingle": "僅單篇筆記",
+      "dedupe": "合併重複連結",
+      "preview": "分析預覽",
+      "previewing": "分析中…",
+      "previewTitle": "分析結果",
+      "statTotal": "書籤",
+      "statUnique": "去重連結",
+      "statCategories": "分類",
+      "statDomains": "網域",
+      "statDuplicates": "重複項目",
+      "categoryList": "分類分布",
+      "planTitle": "將產生 {count} 篇筆記",
+      "qualityTitle": "品質提醒",
+      "qualityDuplicates": "重複連結 {count} 組",
+      "qualityNonWeb": "非網頁連結 {count}",
+      "qualityLocal": "本機或內網連結 {count}",
+      "qualityTracking": "含追蹤參數 {count}",
+      "qualityEmptyTitle": "無標題連結 {count}",
+      "qualityInvalid": "無效連結 {count}",
+      "qualityOld": "2018 年前收藏 {count}",
+      "import": "匯入記憶庫",
+      "importing": "匯入中…",
+      "resultTitle": "匯入完成",
+      "resultSummary": "新建 {created} · 更新 {updated} · 移除 {removed}",
+      "resultActionCreated": "新建",
+      "resultActionUpdated": "更新",
+      "resultViewNotebook": "查看匯入的筆記本",
+      "close": "完成",
+      "needFile": "請選擇檔案或貼上書籤內容",
+      "previewFailed": "分析失敗",
+      "importFailed": "匯入失敗",
+      "upstreamMissing": "記憶庫暫未提供書籤匯入介面",
+      "retry": "重試",
+      "reselect": "重新選擇"
+    }
   }
 }

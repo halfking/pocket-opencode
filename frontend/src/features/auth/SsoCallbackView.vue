@@ -91,7 +91,7 @@ onMounted(async () => {
     return
   }
   status.value = '登录成功，正在进入…'
-  router.replace('/ai')
+  router.replace('/messages')
 })
 </script>
 

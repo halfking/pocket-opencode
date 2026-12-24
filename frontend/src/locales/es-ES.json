@@ -88,7 +88,8 @@
     "flashcards": "Tarjetas",
     "messages": "Mensajes",
     "calendar": "Calendario",
-    "accBoard": "Panel ACC"
+    "accBoard": "Panel ACC",
+    "knowledge": "Conocimiento"
   },
   "routes": {
     "login": "Iniciar sesión",
@@ -563,13 +564,14 @@
     "action": {
       "newNote": "Nueva nota",
       "startMeeting": "Iniciar reunión",
-      "record": "Grabar una nota"
+      "record": "Grabar una nota",
+      "expandFilters": "Filtrar"
     },
     "link": {
       "allNotes": "Todas las notas",
       "allMeetings": "Todas las reuniones",
       "allPkm": "Abrir PKM",
-      "memora": "Memory library"
+      "memora": "Base de conocimiento"
     },
     "empty": {
       "title": "Aún no hay notas",
@@ -585,6 +587,10 @@
     "count": {
       "notes": "{count} notas",
       "meetings": "{count} reuniones"
+    },
+    "hero": {
+      "title": "Conocimiento y notas",
+      "summary": "{notes} notas · {meetings} reuniones · {pkm} PKM"
     }
   },
   "messagesHub": {
@@ -593,16 +599,23 @@
       "all": "Todos",
       "email": "Correo",
       "rss": "Suscripciones",
-      "task": "Tareas"
+      "task": "Tareas",
+      "title": "Filtros y vistas",
+      "sources": "Fuentes",
+      "quickActions": "Acciones rápidas",
+      "active": "Mostrando: {name}"
     },
     "action": {
       "markAllRead": "Marcar todo como leído",
       "openMail": "Abrir correo",
-      "manageFeeds": "Gestionar suscripciones"
+      "manageFeeds": "Gestionar suscripciones",
+      "openFilter": "Filtros y vistas"
     },
     "empty": {
       "title": "Nada nuevo",
-      "hint": "Los correos importantes, las noticias suscritas y las tareas llegan aquí"
+      "hint": "Los correos importantes, las noticias suscritas y las tareas llegan aquí",
+      "filtered": "No hay mensajes en esta categoría",
+      "filteredHint": "Vuelve a Todos para ver todos los mensajes"
     },
     "badge": {
       "important": "Importante"
@@ -616,6 +629,25 @@
     "view": {
       "label": "Vista",
       "timeline": "Cronología"
+    },
+    "hero": {
+      "eyebrow": "Mensajes de hoy",
+      "title": "Centro de mensajes",
+      "summary": "{total} elementos · {unread} sin leer"
+    },
+    "search": {
+      "placeholder": "Buscar mensajes…",
+      "clear": "Borrar",
+      "results": "{count} coincidencias",
+      "empty": "No hay mensajes que coincidan",
+      "emptyHint": "Prueba con otra palabra o cambia de categoría"
+    },
+    "category": {
+      "unread": "No leídos",
+      "important": "Importantes"
+    },
+    "categories": {
+      "label": "Categorías de mensajes"
     }
   },
   "timefmt": {
@@ -681,7 +713,9 @@
       "history": "Version history",
       "restore": "Restore this version",
       "confirmRestore": "Confirm restore to r{rev}",
-      "retry": "Retry"
+      "retry": "Retry",
+      "toc": "Índice",
+      "importBookmarks": "Importar marcadores"
     },
     "searchPlaceholder": "Search cloud note titles or content…",
     "memorySearchPlaceholder": "Semantic memory search…",
@@ -720,7 +754,12 @@
       "historyLoading": "Loading versions…",
       "historyEmpty": "No version history yet",
       "previewBanner": "Viewing historical version r{rev}",
-      "restoreDone": "Restored to r{from} (new version r{to})"
+      "restoreDone": "Restored to r{from} (new version r{to})",
+      "historyCurrent": "Actual",
+      "diffTitle": "Cambios frente a la actual r{rev}",
+      "diffSame": "Idéntico a la versión actual",
+      "diffAdded": "{count} añadidas",
+      "diffRemoved": "{count} eliminadas"
     },
     "lifecycle": {
       "active": "Active",
@@ -738,6 +777,69 @@
     "memoriesFailed": "Failed to load memories",
     "memorySearchFailed": "Memory search failed",
     "ungrouped": "Ungrouped",
-    "memoryFallback": "Memory"
+    "memoryFallback": "Memory",
+    "toc": {
+      "title": "Índice",
+      "empty": "Esta nota no tiene títulos"
+    },
+    "sort": {
+      "label": "Ordenar",
+      "recent": "Recientes",
+      "title": "Título"
+    },
+    "notebook": {
+      "label": "Cuadernos"
+    },
+    "bookmark": {
+      "title": "Importar marcadores del navegador",
+      "intro": "Admite Bookmarks JSON o HTML de marcadores de Chrome/Edge (≤8 MiB). Se clasifica solo en informe y notas por categoría; al reimportar se actualiza y crea una nueva versión.",
+      "pickFile": "Elegir archivo de marcadores",
+      "pasteToggle": "O pegar el contenido",
+      "pastePlaceholder": "Pega Bookmarks JSON o HTML de marcadores…",
+      "pasteApply": "Usar este contenido",
+      "pasteEmpty": "Pega primero el contenido de los marcadores",
+      "fileSelected": "Archivo elegido: {name}",
+      "options": "Opciones de importación",
+      "scopeLabel": "Alcance",
+      "scopeAll": "Todos los marcadores",
+      "scopeBar": "Solo barra de marcadores",
+      "modeLabel": "Organización",
+      "modeCategories": "Resumen + notas por categoría",
+      "modeOverview": "Solo informe resumen",
+      "modeSingle": "Solo una nota",
+      "dedupe": "Fusionar enlaces duplicados",
+      "preview": "Analizar",
+      "previewing": "Analizando…",
+      "previewTitle": "Resultado del análisis",
+      "statTotal": "Marcadores",
+      "statUnique": "Enlaces únicos",
+      "statCategories": "Categorías",
+      "statDomains": "Dominios",
+      "statDuplicates": "Entradas duplicadas",
+      "categoryList": "Distribución por categoría",
+      "planTitle": "Se crearán {count} notas",
+      "qualityTitle": "Avisos de calidad",
+      "qualityDuplicates": "Enlaces duplicados: {count} grupos",
+      "qualityNonWeb": "Enlaces no web: {count}",
+      "qualityLocal": "Enlaces locales/intranet: {count}",
+      "qualityTracking": "Con parámetros de seguimiento: {count}",
+      "qualityEmptyTitle": "Enlaces sin título: {count}",
+      "qualityInvalid": "Enlaces inválidos: {count}",
+      "qualityOld": "Guardados antes de 2018: {count}",
+      "import": "Importar a la biblioteca",
+      "importing": "Importando…",
+      "resultTitle": "Importación terminada",
+      "resultSummary": "Nuevas {created} · Actualizadas {updated} · Eliminadas {removed}",
+      "resultActionCreated": "Nueva",
+      "resultActionUpdated": "Actualizada",
+      "resultViewNotebook": "Ver cuaderno importado",
+      "close": "Listo",
+      "needFile": "Elige un archivo o pega el contenido",
+      "previewFailed": "Error al analizar",
+      "importFailed": "Error al importar",
+      "upstreamMissing": "La biblioteca aún no ofrece la importación de marcadores",
+      "retry": "Reintentar",
+      "reselect": "Elegir de nuevo"
+    }
   }
 }

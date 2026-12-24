@@ -1,0 +1,100 @@
+# Maestro 真机功能流 · 消息分类 + 快速检索（2026-12-23）
+#
+# 覆盖：
+#   ① 首屏分类 chips 六个：全部 / 未读 / 重要 / 邮件 / 订阅 / 任务
+#   ② 切到「订阅」分类 → 当前视图提示（filter-active）出现
+#   ③ 回到「全部」→ 提示消失
+#   ④ 快速检索输入必然无命中的词 → 空态「没有匹配的消息」→ 清除恢复
+#
+# 运行：
+#   POCKET_SERIAL=4c308e2e POCKET_API_BASE=https://openpocket.itestu.cn \
+#   POCKET_DEV_USER=admin POCKET_DEV_PASS="$SSO_PASS" \
+#   POCKET_SSO_USER=admin POCKET_SSO_PASS="$SSO_PASS" POCKET_MASTER=PocketTest2026 \
+#   node scripts/maestro-run.mjs .maestro/messages-search-category.yaml
+appId: com.kaixuan.opencode.pocket
+---
+# 0. 登录 / 解锁（沿用 prod-baseline-smoke 的分支）
+- extendedWaitUntil:
+    visible: ".*企业账号登录.*|.*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*消息中心.*|.*Message Center.*"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: ".*企业账号登录.*"
+    commands:
+      - tapOn: "用户名"
+      - eraseText
+      - inputText: ${POCKET_SSO_USER}
+      - tapOn: "密码"
+      - eraseText
+      - inputText: ${POCKET_SSO_PASS}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          visible: ".*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*创建主密码.*|.*消息中心.*|.*Message Center.*"
+          timeout: 60000
+      - runFlow:
+          when:
+            visible: "^跳过$"
+          commands:
+            - tapOn: "^跳过$"
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+
+# 1. 站在消息 tab（preflight 起点一般是 #/messages）
+- runFlow:
+    when:
+      notVisible: ".*消息中心.*|.*Message Center.*"
+    commands:
+      - tapOn:
+          text: "消息|Messages"
+          retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: ".*消息中心.*|.*Message Center.*"
+    timeout: 40000
+
+# 2. 六个分类 chips 首屏可见
+- assertVisible: "全部.*|All.*"
+- assertVisible: "未读.*|Unread.*"
+- assertVisible: "重要.*|Important.*"
+- assertVisible: "邮件.*|Email.*"
+- assertVisible: "订阅.*|Feeds.*"
+- assertVisible: "任务.*|Tasks.*"
+- takeScreenshot: "logs/maestro/messages-controls"
+
+# 3. 切到「订阅」分类：当前视图提示出现
+- tapOn:
+    text: "订阅.*|Feeds.*"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: ".*当前来看：订阅.*|.*Showing: Feeds.*"
+    timeout: 15000
+- takeScreenshot: "logs/maestro/messages-cat-rss"
+
+# 4. 回到「全部」：提示消失
+- tapOn:
+    text: "全部.*|All.*"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    notVisible: ".*当前来看：.*|.*Showing: .*"
+    timeout: 10000
+
+# 5. 快速检索：无命中词 → 空态 → 清除恢复
+- tapOn: ".*搜索消息标题或摘要.*|.*Search messages.*"
+- inputText: "zzzNoSuchMessage987"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".*没有匹配的消息.*|.*No matching messages.*"
+    timeout: 15000
+- takeScreenshot: "logs/maestro/messages-search-empty"
+- tapOn: ".*清除.*|.*Clear.*"
+- extendedWaitUntil:
+    notVisible: ".*没有匹配的消息.*|.*No matching messages.*"
+    timeout: 10000
+- assertNotVisible: "密码登录"

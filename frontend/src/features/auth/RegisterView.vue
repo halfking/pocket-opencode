@@ -238,13 +238,13 @@ async function completeAuth(token: string, user: string, userId?: string, worksp
     showMasterPasswordDialog.value = true
     return
   }
-  router.push('/ai')
+  router.push('/messages')
 }
 
 function onMasterPasswordCreated() {
   if (!completedSession || !isCurrentAuthSession(auth, completedSession)) return
   showMasterPasswordDialog.value = false
-  router.replace('/ai')
+  router.replace('/messages')
 }
 </script>
 

@@ -28,9 +28,9 @@
 #    任一条不成立 harness 自己 exit 3，不会跑到这里给出不可解读的红。
 #
 # ── 控件文案全部取自源码，不靠肉眼截图猜 ─────────────────────────────
-#   · 「AI 工具」  = AppLayout.vue:45 <h1 class="title">{{ title }}</h1>，
+#   · 「任务」  = AppLayout.vue:45 <h1 class="title">{{ title }}</h1>，
 #     title = route.meta.title（AppLayout.vue:149），而 /ai 的 meta.title
-#     是 'AI 工具'（router-mobile.ts:80）。是真渲染的标题，不是 meta。
+#     是 '任务'（router-mobile.ts:80）。是真渲染的标题，不是 meta。
 #   · 「快速提问」 = TasksView.vue:28 aria-label，位于 HeaderActionsPortal
 #     里的按钮。它证明 TasksView 真的挂载了（不只是 AppLayout 的空壳）。
 #   · 「密码登录」 = LoginView.vue:252 的 Tab 标签。用 assertNotVisible
@@ -48,9 +48,9 @@ appId: com.kaixuan.opencode.pocket
 ---
 # 登录后的落点：/ai → TasksView，标题由路由 meta 提供
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 45000
-- assertVisible: "AI 工具"
+- assertVisible: "任务"
 
 # TasksView 真的挂载了（不只是 AppLayout 外壳）
 - assertVisible: "快速提问"

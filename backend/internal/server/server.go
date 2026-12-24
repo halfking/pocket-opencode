@@ -883,6 +883,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/memora/notes/structure", s.requireAuth(s.handleMemoraNoteStructure))
 	mux.HandleFunc("/api/memora/memories", s.requireAuth(s.handleMemoraMemories))
 	mux.HandleFunc("/api/memora/notes/", s.requireAuth(s.handleMemoraNoteItem))
+	// 浏览器收藏夹导入（2026-12-23）：转发 memora notebook 面的 bookmark 导入
+	// 预览 / 落库（multipart 原样透传，缺 kb_id 自动确保「浏览器收藏夹」笔记本）。
+	mux.HandleFunc("/api/memora/bookmarks/preview", s.requireAuth(s.handleMemoraBookmarksPreview))
+	mux.HandleFunc("/api/memora/bookmarks/import", s.requireAuth(s.handleMemoraBookmarksImport))
 	// RedClaw 门户同步策略兜底实现（前端 redclaw-portal.ts 的 base 兜底链最后一跳；
 	// 此前 404 ⇒ 前端降级 local-only，本地 rig 收件箱读不到服务端邮件）
 	mux.HandleFunc("/api/v1/portal/sync-policy", s.requireAuth(s.handlePortalSyncPolicy))

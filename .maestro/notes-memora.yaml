@@ -22,7 +22,7 @@ appId: com.kaixuan.opencode.pocket
     timeout: 60000
 
 # 1. 进入笔记 tab（Hub），再进「全部笔记」列表
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: ".*全部笔记.*|.*记忆库.*|.*新建笔记.*|.*录音记一笔.*|.*解锁本地数据.*"
     timeout: 30000

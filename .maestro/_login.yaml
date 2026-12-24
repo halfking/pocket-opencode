@@ -93,7 +93,7 @@ appId: com.kaixuan.opencode.pocket
 #   而它带 optional:true ⇒ 这一步长期是**静默空操作**，
 #   注释里说的「把解锁守卫逼出来」其实从未生效。
 - tapOn:
-    text: ".*笔记.*|.*Notes.*"
+    text: ".*知识.*|.*Knowledge.*"
     optional: true
 # 探完受保护路由后可能落在四种状态之一：已解锁的 App 外壳 / 解锁页 / 登录页 /
 # D 态主密码弹窗 / 还在切换中。不能只等外壳 —— 被守卫弹到解锁页时外壳的
@@ -301,11 +301,11 @@ appId: com.kaixuan.opencode.pocket
 - tapOn:
     point: "135,2243"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*消息中心.*|.*Message Center.*"
     timeout: 30000
-- assertVisible: ".*AI 工具.*"
+- assertVisible: ".*消息中心.*|.*Message Center.*"
 
 # ⚠️ 验证底部导航栏可见（在返回首页后验证）
 # ★ 中英并列，取材自 locales/*.json 的 nav 段实际取值。
-- assertVisible: "笔记|Notes"
+- assertVisible: "知识|Knowledge"
 - assertVisible: "更多|More"

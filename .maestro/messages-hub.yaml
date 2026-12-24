@@ -32,13 +32,13 @@ appId: com.kaixuan.opencode.pocket
 #   失败现场是**邮件详情页**（可见「返回 / 邮件详情 / 回复 / 更多操作」）。
 #   原因是 harness preflight 说它已「复位到 #/ai」，但 App 实际停在上一轮
 #   遗留的深链页；而 `/email/:id` 的 meta 是 **bottomNav: false**，
-#   那页的树里根本没有 /ai 的 meta.title「AI 工具」⇒ 这条断言在该状态下**永远不可能通过**。
+#   那页的树里根本没有 /ai 的 meta.title「任务」⇒ 这条断言在该状态下**永远不可能通过**。
 #
 #   ⇒ 不能假设起点是 #/ai。要先把底部导航变出来。
 #   「返回」是 canGoBack 页的通用出口（EmailDetailView 的返回按钮 aria-label=返回）。
 - runFlow:
     when:
-      notVisible: ".*AI 工具.*"
+      notVisible: ".*任务.*"
     commands:
       # ⚠️ 2026-10-12：optional:true —— 这条恢复 tap 的输入是竞态（driver 重装会打断
       #    App，step 0 取 a11y 树时多半是空的），条件修不掉，只能让它不致命。
@@ -49,9 +49,9 @@ appId: com.kaixuan.opencode.pocket
       - waitForAnimationToEnd:
           timeout: 3000
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 30000
-- assertVisible: "AI 工具"
+- assertVisible: "任务"
 - assertNotVisible: "密码登录"
 
 # ---------- 1. 底部导航切到「消息」 ----------
@@ -62,17 +62,23 @@ appId: com.kaixuan.opencode.pocket
     text: ".*消息.*|.*Messages.*"
     retryTapIfNoChange: true
 - extendedWaitUntil:
-    visible: ".*全部.*.*|.*All.*.*"
+    visible: ".*消息中心.*|.*Message Center.*"
     timeout: 40000
 - runFlow:
     when:
-      notVisible: ".*邮件.*.*|.*Email.*.*"
+      notVisible: ".*筛选与视图.*|.*Filters & views.*"
     commands:
       - tapOn: "消息|Messages"
       - waitForAnimationToEnd:
           timeout: 3000
 - extendedWaitUntil:
-    visible: ".*邮件.*.*|.*Email.*.*"
+    visible: ".*筛选与视图.*|.*Filters & views.*"
+    timeout: 30000
+- tapOn:
+    text: ".*筛选与视图.*|.*Filters & views.*"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: ".*全部.*|.*All.*"
     timeout: 30000
 
 # ---------- 2. 核心断言：chips 齐全 ----------

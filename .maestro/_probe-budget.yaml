@@ -7,20 +7,20 @@
 # 设备端 logcat 显示驱动**没有崩溃**（无 FATAL / 无 ANR / 无 lmkd），
 # 14 次请求全部正常返回，之后才静默 ⇒ 像是每条命令消耗掉一份什么。
 #
-# 探针只做一件事：反复断言一个**永远可见**的元素「AI 工具」，
+# 探针只做一件事：反复断言一个**永远可见**的元素「任务」，
 # 看能连过多少条。不点任何东西、不导航，隔离掉业务逻辑。
 # 失败时看输出里 COMPLETED 的条数即可。
 appId: com.kaixuan.opencode.pocket
 ---
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
-- assertVisible: "AI 工具"
+- assertVisible: "任务"
+- assertVisible: "任务"
+- assertVisible: "任务"
+- assertVisible: "任务"
+- assertVisible: "任务"
+- assertVisible: "任务"
+- assertVisible: "任务"
+- assertVisible: "任务"
+- assertVisible: "任务"
+- assertVisible: "任务"
+- assertVisible: "任务"
+- assertVisible: "任务"

@@ -24,19 +24,19 @@ appId: com.kaixuan.opencode.pocket
 # ---------- 0. 先保证站在有底部导航的页面上 ----------
 # 2026-10-03 15:33 实测：preflight 自称已复位到 #/ai，但 App 可能停在上一轮
 # 遗留的深链页；而 /email/:id 的 meta 是 bottomNav:false，那页的树里没有
-# /ai 的 meta.title「AI 工具」⇒ 照惯例先等它会**永远不可能通过**。
+# /ai 的 meta.title「任务」⇒ 照惯例先等它会**永远不可能通过**。
 # ⚠️ 下面这个 notVisible 此前是**恒真**的：它写的是「首页」，而设备上
 #    `首页`/`Home` 根本不存在 ⇒ 条件永远为真 ⇒ 每次都去点「返回」，
 #    而 AI 首页上没有返回按钮 ⇒ 这一步反而会把 flow 打断。改成真判据。
 #
-# ⚠️ 2026-10-12 补记：改成「AI 工具」只把**恒真**变成**偶发为真**——
+# ⚠️ 2026-10-12 补记：改成「任务」只把**恒真**变成**偶发为真**——
 #    POCKET_REINSTALL_DRIVER 会 force-stop driver 连带打断 App，
 #    step 0 取树时多半是空的，条件照样成立，实测首跑红在
 #    `Tap on "返回"... FAILED`。条件修不掉（输入是竞态），
 #    于是让这条恢复动作不致命，真正的门交给紧随其后的 extendedWaitUntil(30s)。
 - runFlow:
     when:
-      notVisible: ".*AI 工具.*"
+      notVisible: ".*任务.*"
     commands:
       - tapOn:
           text: "返回"
@@ -44,9 +44,9 @@ appId: com.kaixuan.opencode.pocket
       - waitForAnimationToEnd:
           timeout: 3000
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 30000
-- assertVisible: "AI 工具"
+- assertVisible: "任务"
 - assertNotVisible: "密码登录"
 
 # ---------- 1. 进「笔记」（会议的新家） ----------
@@ -74,7 +74,7 @@ appId: com.kaixuan.opencode.pocket
 #   另：这个按钮是**纯图标**（内含 <span class="material-symbols-outlined">mic</span>，
 #   aria-hidden），所以可见文本只有 aria-label 这一条路。
 - tapOn:
-    text: ".*笔记.*|.*Notes.*"
+    text: ".*知识.*|.*Knowledge.*"
     retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: ".*开始会议.*|.*Start meeting.*"
@@ -85,7 +85,7 @@ appId: com.kaixuan.opencode.pocket
       notVisible: ".*开始会议.*|.*Start meeting.*"
     commands:
       - tapOn:
-          text: ".*笔记.*|.*Notes.*"
+          text: ".*知识.*|.*Knowledge.*"
       - waitForAnimationToEnd:
           timeout: 3000
 - extendedWaitUntil:

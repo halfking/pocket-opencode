@@ -14,7 +14,9 @@ import LoginView from '../features/auth/LoginView.vue'
 // 服务器选择页（首启未配服务器落点）
 import ServerSelectView from '../features/servers/ServerSelectView.vue'
 
-// AI 工具控制默认入口（复用任务视图；/ai 为首屏）
+// 默认首屏：消息中心（消息为主 IA，2026-12-23）
+import MessagesHubView from '../features/messages/MessagesHubView.vue'
+// 任务页（/tasks）
 import TasksView from '../features/tasks/TasksView.vue'
 
 // 其余视图全部懒加载：仅在进入对应路由才下载
@@ -77,14 +79,19 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: '/ai'
+      redirect: '/messages'
     },
-    // 个人助理 — AI 工具控制入口（任务聚合看板，复用 TasksView）
+    // 兼容旧入口：/ai 曾是一级首页，现重定向到任务页（2026-12-23 消息为主 IA）
     {
       path: '/ai',
-      name: 'ai',
-      component: TasksView,
-      meta: { requiresAuth: true, title: 'AI 工具', bottomNav: true, scrollMode: 'self' }
+      redirect: (to) => ({ name: 'tasks', query: to.query }),
+    },
+    // 默认首屏 — 消息中心（消息为主 IA，2026-12-23）
+    {
+      path: '/messages',
+      name: 'messages',
+      component: MessagesHubView,
+      meta: { requiresAuth: true, requiresLobster: true, title: '消息', bottomNav: true, scrollMode: 'self' }
     },
     // 个人助理 — AI 对话（豆包式：多轮会话 / 模型选择 / 流式 / 对比优化）
     {
@@ -132,7 +139,7 @@ const router = createRouter({
       path: '/notes',
       name: 'notes',
       component: () => import('../features/notes/NotesHubView.vue'),
-      meta: { requiresAuth: true, requiresLobster: true, title: '笔记', bottomNav: true, scrollMode: 'self' }
+      meta: { requiresAuth: true, requiresLobster: true, title: '知识', bottomNav: true, scrollMode: 'self' }
     },
     // 笔记 — 记忆库（memora 云端笔记/记忆：结构树 + 检索定位 + 版本管理）
     // 须在 /notes/:id 之前声明，否则 'memora' 会被当成笔记 id。
@@ -140,7 +147,7 @@ const router = createRouter({
       path: '/notes/memora',
       name: 'notes-memora',
       component: () => import('../features/notes/MemoraNotesView.vue'),
-      meta: { requiresAuth: true, requiresLobster: true, title: '记忆库', bottomNav: false, canGoBack: true, scrollMode: 'self' }
+      meta: { requiresAuth: true, requiresLobster: true, title: '个人知识库', bottomNav: false, canGoBack: true, scrollMode: 'self' }
     },
     // 笔记 — 全部手记（从 Hub 的「全部笔记」进入，chips 只切来源不摊开全量）
     // 须在 /notes/:id 之前声明，否则 'voice' 会被当成笔记 id。
@@ -340,16 +347,9 @@ const router = createRouter({
       meta: { requiresAuth: true, requiresLobster: true, title: '会议详情', bottomNav: false, canGoBack: true, scrollMode: 'self' },
     },
     // 2026-10-03 全局 IA 重组：「消息」tab —— 重要邮件 / 订阅新闻 / 任务消息
-    // 三类来源合并成一条统一时间线，顶部 chips 切来源。
-    //
+    // 三类来源合并成一条统一时间线（2026-12-23 起成为默认首屏，定义在路由表顶部）。
     // 下面 /rss/* 与 /email/* 与 /notifications 全部**原样保留**：它们是这条
-    // 时间线每一行的落地页（深链、详情、管理页），只是不再各自占一级入口。
-    {
-      path: '/messages',
-      name: 'messages',
-      component: () => import('../features/messages/MessagesHubView.vue'),
-      meta: { requiresAuth: true, requiresLobster: true, title: '消息', bottomNav: true, scrollMode: 'self' },
-    },
+    // 时间线每一行的落地页（深链、详情、管理页）。
     // RSS 订阅：源管理 + 信息流 + 详情 + 一键分享（「消息」tab 的订阅源管理页）
     {
       path: '/rss',
@@ -434,7 +434,7 @@ const router = createRouter({
       path: '/tasks',
       name: 'tasks',
       component: TasksView,
-      meta: { requiresAuth: true, title: '任务', bottomNav: true }
+      meta: { requiresAuth: true, title: '任务', bottomNav: true, scrollMode: 'self' }
     },
     {
       path: '/tasks/:id',
@@ -773,7 +773,7 @@ import { beforeRouteTransition } from './routeTransition'
  *    「从笔记/更多进去的目标」，必须保留 navigatedFromHome 才能 router.back()
  *    回到来的地方；留在集合里会把用户甩到 /ai。
  */
-const HOME_ROOTS = new Set(['/ai', '/tasks', '/ai-chat', '/notes', '/messages', '/more', '/email', '/vault', '/pkm/today', '/instances', '/sessions', '/settings'])
+const HOME_ROOTS = new Set(['/messages', '/tasks', '/notes', '/more', '/ai-chat', '/email', '/vault', '/pkm/today', '/instances', '/sessions', '/settings', '/ai'])
 
 router.beforeEach(async (to, from, next) => {
   if (typeof sessionStorage !== 'undefined') {

@@ -90,7 +90,7 @@ appId: com.kaixuan.opencode.pocket
 - assertNotVisible: "解锁本地数据"
 - assertNotVisible: "^密码登录$"
 - assertNotVisible: "创建主密码"
-- assertVisible: ".*AI 工具.*"
+- assertVisible: ".*消息中心.*|.*Message Center.*"
 - takeScreenshot: "local-smoke-01-home"
 
 # ⚠️ 2026-12-05 实测：本地加密库的解锁守卫可能在**首次进入受保护路由时**才弹
@@ -108,7 +108,7 @@ appId: com.kaixuan.opencode.pocket
       - extendedWaitUntil:
           notVisible: ".*解锁本地数据.*"
           timeout: 60000
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: ".*录音记一笔.*|.*新建笔记.*|.*全部笔记.*|.*解锁本地数据.*"
     timeout: 30000
@@ -130,9 +130,9 @@ appId: com.kaixuan.opencode.pocket
 
 - tapOn: "消息|Messages"
 - extendedWaitUntil:
-    visible: ".*查看方式.*|.*时间线.*|.*没有新消息.*"
+    visible: ".*消息中心.*|.*Message Center.*"
     timeout: 30000
-- assertVisible: ".*时间线.*|.*日历.*|.*没有新消息.*"
+- assertVisible: ".*筛选与视图.*|.*Filters & views.*"
 - takeScreenshot: "local-smoke-03-messages"
 
 - tapOn: "更多|More"
@@ -147,10 +147,10 @@ appId: com.kaixuan.opencode.pocket
 - assertVisible: ".*智能体市场.*|.*技能市场.*"
 - takeScreenshot: "local-smoke-04-more"
 
-- tapOn: "首页|Home"
+- tapOn: "消息|Messages"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*消息中心.*|.*Message Center.*"
     timeout: 30000
-- assertVisible: ".*快速提问.*"
+- assertVisible: ".*筛选与视图.*|.*Filters & views.*"
 - assertNotVisible: "^密码登录$"
 - takeScreenshot: "local-smoke-05-complete"

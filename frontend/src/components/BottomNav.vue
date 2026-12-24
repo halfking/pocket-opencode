@@ -91,16 +91,16 @@ onUnmounted(() => navRO?.disconnect())
 interface NavItem { to: string; icon: IconName; label: string; match?: string }
 
 /**
- * TabBar 一级目的地（2026-10-03 全局 IA 重组后）：
- * - /ai       首页：AI 任务指挥中心（TasksView）
- * - /notes    笔记：手记 + 会议纪要 + PKM 统一流（NotesHubView）
- * - /messages 消息：重要邮件 + 订阅新闻 + 任务消息统一时间线（MessagesHubView）
- * - /more     更多：次要功能聚合（MoreHubView），学习（/study）在其宫格内
+ * TabBar 一级目的地（2026-12-23 消息为主 IA 重排）：
+ * - /messages 消息（默认首页）：重要邮件 + 订阅新闻 + 任务消息统一时间线（MessagesHubView）
+ * - /tasks    任务：运行中任务 / 待介入 / 会话（TasksView）
+ * - /notes    知识：个人知识库 + 笔记 / 会议纪要 / PKM 统一流（NotesHubView）
+ * - /more     更多：其它工具聚合（MoreHubView），学习（/study）在其宫格内
  */
 const items: NavItem[] = [
-  { to: '/ai', icon: 'home', label: t('nav.home'), match: '/ai' },
-  { to: '/notes', icon: 'edit_note', label: t('nav.notes'), match: '/notes' },
   { to: '/messages', icon: 'notifications', label: t('nav.messages'), match: '/messages' },
+  { to: '/tasks', icon: 'checklist', label: t('nav.tasks'), match: '/tasks' },
+  { to: '/notes', icon: 'edit_note', label: t('nav.knowledge'), match: '/notes' },
   { to: '/more', icon: 'apps', label: t('nav.more'), match: '/more' },
 ]
 

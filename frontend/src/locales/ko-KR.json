@@ -88,7 +88,8 @@
     "flashcards": "플래시카드",
     "messages": "메시지",
     "calendar": "캘린더",
-    "accBoard": "ACC 보드"
+    "accBoard": "ACC 보드",
+    "knowledge": "지식"
   },
   "routes": {
     "login": "로그인",
@@ -563,13 +564,14 @@
     "action": {
       "newNote": "새 노트",
       "startMeeting": "회의 시작",
-      "record": "녹음으로 기록"
+      "record": "녹음으로 기록",
+      "expandFilters": "필터"
     },
     "link": {
       "allNotes": "전체 노트",
       "allMeetings": "전체 회의",
       "allPkm": "PKM 열기",
-      "memora": "Memory library"
+      "memora": "개인 지식 베이스"
     },
     "empty": {
       "title": "아직 노트가 없습니다",
@@ -585,6 +587,10 @@
     "count": {
       "notes": "노트 {count}개",
       "meetings": "회의 {count}개"
+    },
+    "hero": {
+      "title": "지식과 노트",
+      "summary": "노트 {notes} · 회의 {meetings} · PKM {pkm}"
     }
   },
   "messagesHub": {
@@ -593,16 +599,23 @@
       "all": "전체",
       "email": "이메일",
       "rss": "구독",
-      "task": "작업"
+      "task": "작업",
+      "title": "필터 및 보기",
+      "sources": "출처",
+      "quickActions": "빠른 작업",
+      "active": "현재 표시: {name}"
     },
     "action": {
       "markAllRead": "모두 읽음 처리",
       "openMail": "메일 열기",
-      "manageFeeds": "구독 관리"
+      "manageFeeds": "구독 관리",
+      "openFilter": "필터 및 보기"
     },
     "empty": {
       "title": "새 메시지가 없습니다",
-      "hint": "중요 메일, 구독 뉴스, 작업 메시지가 여기에 모입니다"
+      "hint": "중요 메일, 구독 뉴스, 작업 메시지가 여기에 모입니다",
+      "filtered": "이 분류에 메시지가 없습니다",
+      "filteredHint": "전체로 돌아가면 모든 메시지를 볼 수 있습니다"
     },
     "badge": {
       "important": "중요"
@@ -616,6 +629,25 @@
     "view": {
       "label": "보기 방식",
       "timeline": "타임라인"
+    },
+    "hero": {
+      "eyebrow": "오늘의 메시지",
+      "title": "메시지 센터",
+      "summary": "총 {total}건 · 안 읽음 {unread}건"
+    },
+    "search": {
+      "placeholder": "메시지 제목이나 요약 검색…",
+      "clear": "지우기",
+      "results": "{count}건 일치",
+      "empty": "일치하는 메시지가 없습니다",
+      "emptyHint": "다른 키워드나 분류로 다시 시도해 보세요"
+    },
+    "category": {
+      "unread": "읽지 않음",
+      "important": "중요"
+    },
+    "categories": {
+      "label": "메시지 분류"
     }
   },
   "timefmt": {
@@ -681,7 +713,9 @@
       "history": "Version history",
       "restore": "Restore this version",
       "confirmRestore": "Confirm restore to r{rev}",
-      "retry": "Retry"
+      "retry": "Retry",
+      "toc": "목차",
+      "importBookmarks": "북마크 가져오기"
     },
     "searchPlaceholder": "Search cloud note titles or content…",
     "memorySearchPlaceholder": "Semantic memory search…",
@@ -720,7 +754,12 @@
       "historyLoading": "Loading versions…",
       "historyEmpty": "No version history yet",
       "previewBanner": "Viewing historical version r{rev}",
-      "restoreDone": "Restored to r{from} (new version r{to})"
+      "restoreDone": "Restored to r{from} (new version r{to})",
+      "historyCurrent": "현재",
+      "diffTitle": "현재 r{rev}과의 차이",
+      "diffSame": "현재 버전과 내용이 같습니다",
+      "diffAdded": "{count}줄 추가",
+      "diffRemoved": "{count}줄 삭제"
     },
     "lifecycle": {
       "active": "Active",
@@ -738,6 +777,69 @@
     "memoriesFailed": "Failed to load memories",
     "memorySearchFailed": "Memory search failed",
     "ungrouped": "Ungrouped",
-    "memoryFallback": "Memory"
+    "memoryFallback": "Memory",
+    "toc": {
+      "title": "목차",
+      "empty": "이 노트에는 제목이 없습니다"
+    },
+    "sort": {
+      "label": "정렬",
+      "recent": "최근 순",
+      "title": "제목순"
+    },
+    "notebook": {
+      "label": "노트북"
+    },
+    "bookmark": {
+      "title": "브라우저 북마크 가져오기",
+      "intro": "Chrome / Edge에서 내보낸 Bookmarks JSON 또는 북마크 HTML(8 MiB 이하)을 지원합니다. 보고서와 분류 노트로 자동 정리되며 다시 가져오면 업데이트되고 새 버전이 생깁니다.",
+      "pickFile": "북마크 파일 선택",
+      "pasteToggle": "또는 내용 붙여넣기",
+      "pastePlaceholder": "Bookmarks JSON 또는 북마크 HTML 붙여넣기…",
+      "pasteApply": "이 내용 사용",
+      "pasteEmpty": "먼저 북마크 내용을 붙여넣으세요",
+      "fileSelected": "선택한 파일: {name}",
+      "options": "가져오기 옵션",
+      "scopeLabel": "범위",
+      "scopeAll": "모든 북마크",
+      "scopeBar": "북마크바만",
+      "modeLabel": "구성 방식",
+      "modeCategories": "요약 + 분류 노트",
+      "modeOverview": "요약 보고서만",
+      "modeSingle": "단일 노트만",
+      "dedupe": "중복 링크 합치기",
+      "preview": "분석 미리보기",
+      "previewing": "분석 중…",
+      "previewTitle": "분석 결과",
+      "statTotal": "북마크",
+      "statUnique": "중복 제거 링크",
+      "statCategories": "분류",
+      "statDomains": "도메인",
+      "statDuplicates": "중복 항목",
+      "categoryList": "분류 분포",
+      "planTitle": "노트 {count}개 생성 예정",
+      "qualityTitle": "품질 점검",
+      "qualityDuplicates": "중복 링크 {count}그룹",
+      "qualityNonWeb": "비웹 링크 {count}개",
+      "qualityLocal": "로컬/사내 링크 {count}개",
+      "qualityTracking": "추적 매개변수 포함 {count}개",
+      "qualityEmptyTitle": "제목 없는 링크 {count}개",
+      "qualityInvalid": "잘못된 링크 {count}개",
+      "qualityOld": "2018년 이전 저장 {count}개",
+      "import": "기억 저장소로 가져오기",
+      "importing": "가져오는 중…",
+      "resultTitle": "가져오기 완료",
+      "resultSummary": "생성 {created} · 업데이트 {updated} · 삭제 {removed}",
+      "resultActionCreated": "생성",
+      "resultActionUpdated": "업데이트",
+      "resultViewNotebook": "가져온 노트북 보기",
+      "close": "완료",
+      "needFile": "파일을 선택하거나 북마크 내용을 붙여넣으세요",
+      "previewFailed": "분석 실패",
+      "importFailed": "가져오기 실패",
+      "upstreamMissing": "기억 저장소가 아직 북마크 가져오기를 지원하지 않습니다",
+      "retry": "다시 시도",
+      "reselect": "다시 선택"
+    }
   }
 }

@@ -155,7 +155,7 @@ appId: com.kaixuan.opencode.pocket
 
 - tapOn: "^首页$|^Home$|^AI$"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 10000
 
 - takeScreenshot: "pkm-99-complete"

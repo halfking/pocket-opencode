@@ -63,7 +63,7 @@ appId: com.kaixuan.opencode.pocket
 #            ② 条件改用**登录页最先渲染、最稳定的** tab 标签 ^密码登录$，
 #               「后端服务器」那一行改放到登录成功后的断言里（它本来就是钉后端地址的）。
 - extendedWaitUntil:
-    visible: "^密码登录$|AI 工具"
+    visible: "^密码登录$|消息中心|Message Center"
     timeout: 45000
 - runFlow:
     when:

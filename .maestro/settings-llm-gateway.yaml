@@ -30,15 +30,15 @@ appId: com.kaixuan.opencode.pocket
 ---
 # ---------- 0. harness preflight 已真实登录，起点是 #/ai ----------
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 45000
-- assertVisible: "AI 工具"
+- assertVisible: "任务"
 - assertNotVisible: "密码登录"
 
 # ---------- 1. 进「更多」 ----------
 # ⚠️ 底部导航的 tap 会被 MIUI 吞掉：2026-10-03 15:06 实测本 flow 第一次跑，
 #   `tapOn: "更多|More"` 报 COMPLETED，但失败现场的可访问性树里
-#   仍完整停在首页（可见「AI 工具 / 快速提问 / 全部 3 / Maestro任务」，
+#   仍完整停在首页（可见「任务 / 快速提问 / 全部 3 / Maestro任务」，
 #   底部导航四项齐全），随后「更多功能」断言 30s 超时。
 #   这与 flashcards-write.yaml 2026-10-01 记的是同一个抖动。
 #

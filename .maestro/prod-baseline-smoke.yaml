@@ -85,7 +85,7 @@ appId: com.kaixuan.opencode.pocket
 - assertNotVisible: "解锁本地数据"
 - assertNotVisible: "企业账号登录"
 - assertNotVisible: "创建主密码"
-- assertVisible: ".*AI 工具.*"
+- assertVisible: ".*任务.*"
 - takeScreenshot: "prod-smoke-01-home"
 
 # ⚠️ 本地加密库的解锁守卫可能在首次进入受保护路由时才弹，逐页再处置
@@ -99,7 +99,7 @@ appId: com.kaixuan.opencode.pocket
       - extendedWaitUntil:
           notVisible: ".*解锁本地数据.*"
           timeout: 60000
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: ".*录音记一笔.*|.*新建笔记.*|.*全部笔记.*|.*解锁本地数据.*"
     timeout: 30000
@@ -121,10 +121,25 @@ appId: com.kaixuan.opencode.pocket
 
 - tapOn: "消息|Messages"
 - extendedWaitUntil:
-    visible: ".*查看方式.*|.*时间线.*|.*没有新消息.*"
+    visible: ".*消息中心.*|.*Message Center.*"
     timeout: 30000
-- assertVisible: ".*时间线.*|.*日历.*|.*没有新消息.*"
+- assertVisible: ".*筛选与视图.*|.*Filters & views.*"
 - takeScreenshot: "prod-smoke-03-messages"
+
+# 二次展开：筛选与视图面板（查看方式 / 来源筛选 / 快捷操作）
+- tapOn:
+    text: ".*筛选与视图.*|.*Filters & views.*"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: ".*查看方式.*|.*时间线.*|.*日历.*"
+    timeout: 20000
+- assertVisible: ".*时间线.*|.*Timeline.*"
+- assertVisible: ".*日历.*|.*Calendar.*"
+- takeScreenshot: "prod-smoke-03b-messages-sheet"
+- tapOn: "关闭|Close"
+- extendedWaitUntil:
+    notVisible: ".*查看方式.*"
+    timeout: 10000
 
 - tapOn: "更多|More"
 - extendedWaitUntil:
@@ -135,9 +150,9 @@ appId: com.kaixuan.opencode.pocket
 - assertVisible: ".*智能体市场.*|.*技能市场.*"
 - takeScreenshot: "prod-smoke-04-more"
 
-- tapOn: "首页|Home"
+- tapOn: "任务|Tasks"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: "任务|Tasks"
     timeout: 30000
 - assertVisible: ".*快速提问.*"
 - assertNotVisible: "企业账号登录"

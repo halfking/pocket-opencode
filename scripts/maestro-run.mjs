@@ -1515,7 +1515,7 @@ if (!(await (async () => {
 // flow 里所有「等某个页面元素出现」的断言就都可能不成立。
 // 每次 run 都复位一次，后面所有 flow 才可以假定起点是 AI 工具页。
 {
-  const route = process.env.POCKET_START_ROUTE || '#/ai'
+  const route = process.env.POCKET_START_ROUTE || '#/messages'
   // 顺带等 App 外壳真的渲染出来：只等 hash 匹配时，flow 第一条断言（打开菜单）
   // 仍可能失败——hash 变了但 DOM 还没画完。ready 判据用 aria-label，结构性、稳定。
   //
@@ -1736,10 +1736,10 @@ async function ensureLocalDbUnlocked() {
 // 代价是每轮白等 30 秒，而且 setRoute 的 ready 判据压根没起作用（形同虚设）。
 // 改成：已经在登录页就跳过导航；不在才导航，且只给 8s 短超时。
 {
-  const want = process.env.POCKET_START_ROUTE || '#/ai'
+  const want = process.env.POCKET_START_ROUTE || '#/messages'
   let h = '(读不到)'
   try { h = String(await cdpEval('location.hash') || '') } catch { /* 通道也坏了 */ }
-  if (/#\/login/.test(h)) {
+  if (/#\/login/.test(h) && !/[?&]unlock=1/.test(h)) {
     console.log(`[preflight] 已在登录页（${h}），无需再导航`)
   } else {
     // ready 判据放宽为 true：登录页没有 App 外壳的「打开菜单」那层。
@@ -2146,12 +2146,21 @@ if (process.env.POCKET_SKIP_CDP_LOGIN !== '1') {
       })()`)
       if (skipped === 'clicked') console.log('[preflight] 邮箱设置步骤：已点「跳过」')
     }
-    const h = await cdpEval('location.hash')
-    if (!/#\/login/.test(String(h || ''))) { landed = String(h); break }
+    const h = String(await cdpEval('location.hash') || '')
+    if (!/#\/login/.test(h)) { landed = h; break }
+    // 登录成功但本地库尚未解锁：默认首页（/messages）带 requiresLobster，
+    // 路由守卫会落到 /login?...&unlock=1。登录已成功（token 已落库），
+    // 后续由 ensureLocalDbUnlocked() 填主密码解锁 —— 这里必须认出这个合法落点，
+    // 否则会误报「登录后仍停在登录页」。
+    if (/[?&]unlock=1/.test(h)) {
+      const body = String(await cdpEval('document.body.innerText || ""') || '')
+      if (body.includes('解锁本地数据')) { landed = h; break }
+    }
   }
-  const loggedIn = !/超时|读不到/.test(landed) && !/#\/login/.test(landed)
+  const landedOnUnlock = /#\/login\?.*[?&]unlock=1/.test(landed)
+  const loggedIn = !/超时|读不到/.test(landed) && (!/#\/login/.test(landed) || landedOnUnlock)
   console.log(loggedIn
-    ? `[preflight] 登录成功，已进入 ${landed}`
+    ? `[preflight] 登录成功，已进入 ${landed}${landedOnUnlock ? '（本地库未解锁，先走解锁屏）' : ''}`
     : `[preflight] ❌ 登录后仍停在登录页（30s），last hash=${landed}`)
   if (!loggedIn) {
     // 这里不查 POCKET_ALLOW_UNCERTAIN_START：登录失败就是失败，
@@ -2216,7 +2225,7 @@ if (process.env.POCKET_SKIP_CDP_LOGIN !== '1') {
 //    所以这里必须再复位一次，否则 flow 的第一条断言就不可解释。
 //    与 BUG-V8 同一个道理：必须制造真实的 hash 变化，守卫才会重算。
 {
-  const back = process.env.POCKET_START_ROUTE || '#/ai'
+  const back = process.env.POCKET_START_ROUTE || '#/messages'
   await setRoute(`${back}?__afterunlock=${Date.now()}`, 'true', 8000)
   // ⚠️ 必须再复位一次，回到**纯路由** `#/ai`。
   //    带 `?__afterunlock=...` 的 hash 与底部导航 `<router-link to="/ai">`
@@ -2362,7 +2371,7 @@ await sleep(1200)
 //   从 #/flashcards/decks/:id 退回「有底部导航」的页面需要**两次** back ——
 //   而需要几次取决于上一条 flow 恰好停在哪，写死次数就是把一个已知缺陷
 //   换成另一个。所以复位放在 harness，用 CDP 直接改路由，不靠 UI 导航猜。
-const START_ROUTE = process.env.POCKET_START_ROUTE || '#/ai'
+const START_ROUTE = process.env.POCKET_START_ROUTE || '#/messages'
 
 // POCKET_PRE_ROUTE：每条 flow 开始前用 **CDP** 把路由切到指定页面。
 //
@@ -2797,7 +2806,7 @@ for (const [i, flow] of flows.entries()) {
       }
       // 解锁会把 App 停在 #/pkm/today ⇒ 必须复位回起点，否则 flow 第一条断言就不可解释。
       // （与 preflight 里解锁后那次复位同因，见该处注释。）
-      const back = process.env.POCKET_START_ROUTE || '#/ai'
+      const back = process.env.POCKET_START_ROUTE || '#/messages'
       await setRoute(`${back}?__afterunlock=${Date.now()}`, 'true', 8000)
       await setRoute(back, 'true', 8000)
     }

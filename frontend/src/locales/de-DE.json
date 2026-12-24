@@ -88,7 +88,8 @@
     "flashcards": "Karteikarten",
     "messages": "Nachrichten",
     "calendar": "Kalender",
-    "accBoard": "ACC-Board"
+    "accBoard": "ACC-Board",
+    "knowledge": "Wissen"
   },
   "routes": {
     "login": "Anmelden",
@@ -563,13 +564,14 @@
     "action": {
       "newNote": "Neue Notiz",
       "startMeeting": "Meeting starten",
-      "record": "Notiz aufnehmen"
+      "record": "Notiz aufnehmen",
+      "expandFilters": "Filter"
     },
     "link": {
       "allNotes": "Alle Notizen",
       "allMeetings": "Alle Meetings",
       "allPkm": "PKM öffnen",
-      "memora": "Memory library"
+      "memora": "Wissensdatenbank"
     },
     "empty": {
       "title": "Noch keine Notizen",
@@ -585,6 +587,10 @@
     "count": {
       "notes": "{count} Notizen",
       "meetings": "{count} Meetings"
+    },
+    "hero": {
+      "title": "Wissen & Notizen",
+      "summary": "{notes} Notizen · {meetings} Besprechungen · {pkm} PKM"
     }
   },
   "messagesHub": {
@@ -593,16 +599,23 @@
       "all": "Alle",
       "email": "E-Mail",
       "rss": "RSS-Feeds",
-      "task": "Aufgaben"
+      "task": "Aufgaben",
+      "title": "Filter & Ansichten",
+      "sources": "Quellen",
+      "quickActions": "Schnellaktionen",
+      "active": "Angezeigt: {name}"
     },
     "action": {
       "markAllRead": "Alle als gelesen markieren",
       "openMail": "E-Mail öffnen",
-      "manageFeeds": "Feeds verwalten"
+      "manageFeeds": "Feeds verwalten",
+      "openFilter": "Filter & Ansichten"
     },
     "empty": {
       "title": "Nichts Neues",
-      "hint": "Wichtige E-Mails, Feed-Neuigkeiten und Aufgaben landen hier"
+      "hint": "Wichtige E-Mails, Feed-Neuigkeiten und Aufgaben landen hier",
+      "filtered": "Keine Nachrichten in dieser Kategorie",
+      "filteredHint": "Zurück zu Alle, um alles zu sehen"
     },
     "badge": {
       "important": "Wichtig"
@@ -616,6 +629,25 @@
     "view": {
       "label": "Ansicht",
       "timeline": "Zeitleiste"
+    },
+    "hero": {
+      "eyebrow": "Heutige Nachrichten",
+      "title": "Nachrichtenzentrum",
+      "summary": "{total} Einträge · {unread} ungelesen"
+    },
+    "search": {
+      "placeholder": "Nachrichten durchsuchen…",
+      "clear": "Leeren",
+      "results": "{count} Treffer",
+      "empty": "Keine passenden Nachrichten",
+      "emptyHint": "Anderes Stichwort oder andere Kategorie versuchen"
+    },
+    "category": {
+      "unread": "Ungelesen",
+      "important": "Wichtig"
+    },
+    "categories": {
+      "label": "Nachrichtenkategorien"
     }
   },
   "timefmt": {
@@ -681,7 +713,9 @@
       "history": "Version history",
       "restore": "Restore this version",
       "confirmRestore": "Confirm restore to r{rev}",
-      "retry": "Retry"
+      "retry": "Retry",
+      "toc": "Inhaltsverzeichnis",
+      "importBookmarks": "Lesezeichen importieren"
     },
     "searchPlaceholder": "Search cloud note titles or content…",
     "memorySearchPlaceholder": "Semantic memory search…",
@@ -720,7 +754,12 @@
       "historyLoading": "Loading versions…",
       "historyEmpty": "No version history yet",
       "previewBanner": "Viewing historical version r{rev}",
-      "restoreDone": "Restored to r{from} (new version r{to})"
+      "restoreDone": "Restored to r{from} (new version r{to})",
+      "historyCurrent": "Aktuell",
+      "diffTitle": "Änderungen gegenüber aktuell r{rev}",
+      "diffSame": "Mit der aktuellen Version identisch",
+      "diffAdded": "{count} hinzugefügt",
+      "diffRemoved": "{count} entfernt"
     },
     "lifecycle": {
       "active": "Active",
@@ -738,6 +777,69 @@
     "memoriesFailed": "Failed to load memories",
     "memorySearchFailed": "Memory search failed",
     "ungrouped": "Ungrouped",
-    "memoryFallback": "Memory"
+    "memoryFallback": "Memory",
+    "toc": {
+      "title": "Inhaltsverzeichnis",
+      "empty": "Diese Notiz enthält keine Überschriften"
+    },
+    "sort": {
+      "label": "Sortierung",
+      "recent": "Zuletzt geändert",
+      "title": "Titel"
+    },
+    "notebook": {
+      "label": "Notizbücher"
+    },
+    "bookmark": {
+      "title": "Browser-Lesezeichen importieren",
+      "intro": "Unterstützt Bookmarks-JSON oder Lesezeichen-HTML von Chrome/Edge (≤8 MiB). Wird automatisch als Bericht und Kategorienotizen einsortiert; erneuter Import aktualisiert und erzeugt neue Versionen.",
+      "pickFile": "Lesezeichendatei wählen",
+      "pasteToggle": "Oder Inhalt einfügen",
+      "pastePlaceholder": "Bookmarks-JSON oder Lesezeichen-HTML einfügen…",
+      "pasteApply": "Inhalt verwenden",
+      "pasteEmpty": "Bitte zuerst Lesezeicheninhalt einfügen",
+      "fileSelected": "Gewählt: {name}",
+      "options": "Importoptionen",
+      "scopeLabel": "Umfang",
+      "scopeAll": "Alle Lesezeichen",
+      "scopeBar": "Nur Lesezeichenleiste",
+      "modeLabel": "Aufbau",
+      "modeCategories": "Übersicht + Kategorienotizen",
+      "modeOverview": "Nur Übersichtsbericht",
+      "modeSingle": "Nur eine Notiz",
+      "dedupe": "Doppelte Links zusammenführen",
+      "preview": "Analysieren",
+      "previewing": "Analyse läuft…",
+      "previewTitle": "Analyseergebnis",
+      "statTotal": "Lesezeichen",
+      "statUnique": "Eindeutige Links",
+      "statCategories": "Kategorien",
+      "statDomains": "Domains",
+      "statDuplicates": "Doppelte Einträge",
+      "categoryList": "Kategorienverteilung",
+      "planTitle": "{count} Notizen werden erstellt",
+      "qualityTitle": "Qualitätshinweise",
+      "qualityDuplicates": "Doppelte Links: {count} Gruppen",
+      "qualityNonWeb": "Nicht-Web-Links: {count}",
+      "qualityLocal": "Lokale/intranet-Links: {count}",
+      "qualityTracking": "Mit Tracking-Parametern: {count}",
+      "qualityEmptyTitle": "Links ohne Titel: {count}",
+      "qualityInvalid": "Ungültige Links: {count}",
+      "qualityOld": "Vor 2018 gespeichert: {count}",
+      "import": "In Gedächtnisbibliothek importieren",
+      "importing": "Import läuft…",
+      "resultTitle": "Import abgeschlossen",
+      "resultSummary": "Neu {created} · Aktualisiert {updated} · Entfernt {removed}",
+      "resultActionCreated": "Neu",
+      "resultActionUpdated": "Aktualisiert",
+      "resultViewNotebook": "Importiertes Notizbuch öffnen",
+      "close": "Fertig",
+      "needFile": "Bitte Datei wählen oder Inhalt einfügen",
+      "previewFailed": "Analyse fehlgeschlagen",
+      "importFailed": "Import fehlgeschlagen",
+      "upstreamMissing": "Die Gedächtnisbibliothek bietet noch keinen Lesezeichen-Import",
+      "retry": "Erneut versuchen",
+      "reselect": "Neu wählen"
+    }
   }
 }

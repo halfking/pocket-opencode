@@ -13,7 +13,7 @@ env:
 
 # L1 - 核心功能测试
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 10000
 - assertVisible: ".*快速提问.*"
 - takeScreenshot: "simple-01-ai-dashboard"
@@ -29,12 +29,12 @@ env:
 - tapOn:
     point: "135,2243"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 10000
 - takeScreenshot: "simple-02b-back-to-home"
 
 # 笔记功能（调整等待策略）
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: ".*"
     timeout: 10000
@@ -77,7 +77,7 @@ env:
 - tapOn:
     point: "135,2243"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 10000
 - assertVisible: ".*快速提问.*"
 - takeScreenshot: "simple-99-final-home"

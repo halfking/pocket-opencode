@@ -23,13 +23,13 @@ appId: com.kaixuan.opencode.pocket
 - takeScreenshot: "01-after-login"
 
 # === NAVIGATION TEST ===
-- tapOn: "首页|Home"
+- tapOn: "消息|Messages"
 - extendedWaitUntil:
     visible: ".*"
     timeout: 2000
 - takeScreenshot: "02-home-tab"
 
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: ".*"
     timeout: 2000
@@ -74,7 +74,7 @@ appId: com.kaixuan.opencode.pocket
     timeout: 1000
 
 # === NOTES & RECORDING TEST ===
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: ".*"
     timeout: 2000
@@ -110,7 +110,7 @@ appId: com.kaixuan.opencode.pocket
 - takeScreenshot: "10-more-scrolled"
 
 # Final state
-- tapOn: "首页|Home"
+- tapOn: "消息|Messages"
 - extendedWaitUntil:
     visible: ".*"
     timeout: 2000

@@ -4,7 +4,7 @@
 #
 # 为什么单独抽一个：本项目的本地 SQLCipher 库是**按需解锁**的——
 # 守卫只在「导航到依赖本地库的路由」那一刻才判定。所以：
-#   启动后停在 #/ai 时看起来一切正常（打开菜单可见、AI 工具页正常），
+#   启动后停在 #/ai 时看起来一切正常（打开菜单可见、任务页正常），
 #   但本地库其实**还锁着**。
 # 于是「先检查是否已解锁」这种写法必然漏判：#/ai 不依赖本地库，检查永远通过。
 # 唯一可靠的做法就是**先去目标页，让守卫把解锁页弹出来，再解锁**。
@@ -20,7 +20,7 @@
 # 所以这里一律用文本点击，并用 extendedWaitUntil 兜住状态切换。
 appId: com.kaixuan.opencode.pocket
 ---
-# 进「更多」之前先确认 AI 工具页内容与底部导航都渲染完了。
+# 进「更多」之前先确认 任务页内容与底部导航都渲染完了。
 # 底部导航是 position:fixed 一直在屏幕上，但页面还在做数据加载时点它，
 # 实测有两种失败形态：① 元素还没进视图树，tapOn 直接 FAILED；
 #   ② 元素在、报 COMPLETED，但路由没变。所以这里既等页面内容，也等目标本身。
@@ -34,7 +34,7 @@ appId: com.kaixuan.opencode.pocket
 #   能被 Maestro 看见的是**导航项本身**（TextView，text 走 i18n nav.*）。
 #   换成一个真实存在的导航项，并保留中英并列（设备可能是任一 locale）。
 - extendedWaitUntil:
-    visible: ".*笔记.*|.*Notes.*"
+    visible: ".*知识.*|.*Knowledge.*"
     timeout: 30000
 # ⚠️ 2026-10-03 真机实测：目标从「更多」改成了「笔记」。
 # 旧写法点底部「更多」、再点宫格里的「PKM笔记」——那是 IA 重组**之前**的入口。
@@ -43,10 +43,10 @@ appId: com.kaixuan.opencode.pocket
 #   · PKM 工作台改由一级 tab「笔记」(/notes) 页里的「打开 PKM」按钮进入
 # 旧流程的实测症状：在 `visible: "PKM笔记"` 上 20s 超时，整条 flow 中止。
 - extendedWaitUntil:
-    visible: ".*笔记.*|.*Notes.*"
+    visible: ".*知识.*|.*Knowledge.*"
     timeout: 20000
 
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - waitForAnimationToEnd:
     timeout: 3000
 
@@ -55,7 +55,7 @@ appId: com.kaixuan.opencode.pocket
 #    正确做法是：先用 runFlow when 做条件判断（判断本身不算失败），
 #    把可能失败的等待放在最后一条。
 # ⚠️ 2026-10-22 round51：这里的「再点一次笔记」原本会点中**分段控件**里的
-# 「Notes」chip，而不是底栏——#/notes 页上「笔记|Notes」有两个同名节点
+# 「Notes」chip，而不是底栏——#/notes 页上「知识|Knowledge」有两个同名节点
 # （底栏 TextView + 分段控件 ToggleButton），Maestro 选树序更靠前的那个 = chip。
 # 点 chip 只切筛选，**不会重新挂载视图**；而本机 WebView 113 的 Android 无障碍树
 # 在增量更新时会整片丢掉滚动容器的子树 ⇒ 画面上「Open PKM」卡片明明在
@@ -77,7 +77,7 @@ appId: com.kaixuan.opencode.pocket
       - waitForAnimationToEnd:
           timeout: 3000
       # 此刻应回到 #/ai —— 该页上「笔记」只有底栏一个 ⇒ 命中底栏 ⇒ 重新挂载。
-      - tapOn: "笔记|Notes"
+      - tapOn: "知识|Knowledge"
       - waitForAnimationToEnd:
           timeout: 3000
 

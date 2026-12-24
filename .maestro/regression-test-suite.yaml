@@ -29,9 +29,9 @@ appId: com.kaixuan.opencode.pocket
 # 场景 1: 笔记完整流程
 # ═══════════════════════════════════════════════════════════════════
 
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
-    visible: ".*笔记.*|.*Notes.*"
+    visible: ".*知识.*|.*Knowledge.*"
     timeout: 10000
 
 # ⚠️2026-11-26 实测（三个错都踩了一遍）：
@@ -220,7 +220,7 @@ appId: com.kaixuan.opencode.pocket
 
 - tapOn: "^首页$|^Home$|^AI$"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 10000
 
 - assertVisible: ".*快速提问.*"

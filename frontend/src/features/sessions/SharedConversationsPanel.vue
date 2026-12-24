@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
 }
 
 .shared-icon {
-  font-size: 18px;
+  font-size: var(--text-xl);
   color: var(--text-secondary);
 }
 
@@ -211,7 +211,7 @@ onBeforeUnmount(() => {
 }
 
 .shared-action-icon {
-  font-size: 14px;
+  font-size: var(--text-base);
   animation: shared-spin 1s linear infinite;
 }
 

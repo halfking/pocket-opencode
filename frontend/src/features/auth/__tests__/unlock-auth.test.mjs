@@ -48,10 +48,10 @@ describe('unlock copy', () => {
 
 describe('unlockRedirectPath', () => {
   it('prefers returnTo over redirect and rejects open redirects', () => {
-    assert.equal(unlockRedirectPath({ returnTo: '/meetings', redirect: '/ai' }), '/meetings')
+    assert.equal(unlockRedirectPath({ returnTo: '/meetings', redirect: '/messages' }), '/meetings')
     assert.equal(unlockRedirectPath({ redirect: '/notes' }), '/notes')
-    assert.equal(unlockRedirectPath({ returnTo: 'https://evil.example' }), '/ai')
-    assert.equal(unlockRedirectPath({ returnTo: '//evil.example' }), '/ai')
-    assert.equal(unlockRedirectPath({}), '/ai')
+    assert.equal(unlockRedirectPath({ returnTo: 'https://evil.example' }), '/messages')
+    assert.equal(unlockRedirectPath({ returnTo: '//evil.example' }), '/messages')
+    assert.equal(unlockRedirectPath({}), '/messages')
   })
 })

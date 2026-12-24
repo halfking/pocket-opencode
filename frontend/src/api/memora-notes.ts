@@ -214,6 +214,135 @@ export interface MemoraHybridResponse {
   total: number
 }
 
+/** 浏览器收藏夹导入（memora notebook 面 /imports/bookmarks*，经 pocketd 转发）。 */
+export interface MemoraBookmarkRoot {
+  key: string
+  label: string
+  count: number
+  selected?: boolean
+}
+
+export interface MemoraBookmarkSource {
+  format?: string
+  filename?: string
+  scope?: string
+  effective_scope?: string
+  digest_sha256?: string
+  bytes?: number
+  total_in_file?: number
+  parsed?: number
+  roots?: MemoraBookmarkRoot[]
+  warnings?: string[]
+}
+
+export interface MemoraBookmarkSummary {
+  total?: number
+  unique_urls?: number
+  categories?: number
+  domains?: number
+  duplicate_groups?: number
+  duplicate_entries?: number
+  non_web_links?: number
+  local_or_intranet?: number
+  tracking_params?: number
+  empty_titles?: number
+  invalid_urls?: number
+  https?: number
+  http?: number
+}
+
+export interface MemoraBookmarkCount {
+  name?: string
+  domain?: string
+  count?: number
+}
+
+export interface MemoraBookmarkCategory {
+  name: string
+  tag?: string
+  note_title?: string
+  count?: number
+  unique_urls?: number
+  duplicate_entries?: number
+  share?: number
+  top_domains?: MemoraBookmarkCount[]
+  topics?: MemoraBookmarkCount[]
+  subfolders?: Array<{ path: string; count: number }>
+}
+
+export interface MemoraBookmarkQuality {
+  duplicate_groups?: unknown[]
+  non_web_links?: unknown[]
+  local_or_intranet_links?: unknown[]
+  tracking_params_links?: unknown[]
+  empty_title_links?: unknown[]
+  invalid_url_links?: unknown[]
+  old_bookmarks_before_2018?: number
+  sample_limit?: number
+}
+
+export interface MemoraBookmarkPlanNote {
+  title: string
+  kind?: string
+  category?: string
+  bookmark_count?: number
+  tags?: string[]
+}
+
+export interface MemoraBookmarkPreview {
+  source?: MemoraBookmarkSource
+  summary?: MemoraBookmarkSummary
+  categories?: MemoraBookmarkCategory[]
+  topics?: MemoraBookmarkCount[]
+  top_domains?: MemoraBookmarkCount[]
+  quality?: MemoraBookmarkQuality
+  date_range?: { oldest?: string; newest?: string }
+  generated_at?: string
+  mode?: string
+  dedupe?: boolean
+  planned_notes?: MemoraBookmarkPlanNote[]
+}
+
+export interface MemoraBookmarkImportNote {
+  title: string
+  kind?: string
+  category?: string
+  action?: 'created' | 'updated'
+  note_id?: string
+  revision?: number
+  bookmark_count?: number
+  tags?: string[]
+}
+
+export interface MemoraBookmarkImportResult extends MemoraBookmarkPreview {
+  kb_id?: string
+  notes?: MemoraBookmarkImportNote[]
+  created?: number
+  updated?: number
+  removed_total?: number
+}
+
+export type MemoraBookmarkScope = 'bookmark_bar' | 'all'
+export type MemoraBookmarkMode = 'categories' | 'overview' | 'single'
+
+export interface MemoraBookmarkOptions {
+  scope?: MemoraBookmarkScope
+  mode?: MemoraBookmarkMode
+  dedupe?: boolean
+  /** 目标笔记本 id；不传由 pocketd 自动确保「浏览器收藏夹」笔记本。 */
+  kbId?: string
+}
+
+function bookmarkForm(file: File, opts: MemoraBookmarkOptions, withKb: boolean): FormData {
+  const fd = new FormData()
+  fd.append('file', file, file.name || 'Bookmarks')
+  if (opts.scope) fd.append('scope', opts.scope)
+  if (opts.mode) fd.append('mode', opts.mode)
+  if (opts.dedupe !== undefined) fd.append('dedupe', opts.dedupe ? 'true' : 'false')
+  if (withKb && opts.kbId) fd.append('kb_id', opts.kbId)
+  return fd
+}
+
 export const memoraNotesApi = {
   /** 连通性/已配置探针（设置页与同步入口的已配置检查）。 */
   status(): Promise<MemoraStatus> {
@@ -274,6 +403,31 @@ export const memoraNotesApi = {
     return http('/api/memora/search', {
       method: 'POST',
       body: JSON.stringify(body),
+    })
+  },
+
+  /**
+   * 浏览器收藏夹导入预览：上传 Chrome/Edge Bookmarks JSON 或 Netscape
+   * 书签 HTML（≤8 MiB），返回统计、归类、主题、高频域名、质量检查与计划
+   * 生成的笔记清单。不写库。
+   */
+  bookmarkPreview(file: File, opts: MemoraBookmarkOptions = {}): Promise<MemoraBookmarkPreview> {
+    return http('/api/memora/bookmarks/preview', {
+      method: 'POST',
+      body: bookmarkForm(file, opts, false),
+    })
+  },
+
+  /**
+   * 浏览器收藏夹导入：写入总览报告与分类笔记（缺 kbId 由 pocketd 自动确保
+   * 「浏览器收藏夹」笔记本）。重复导入同一笔记本按固定标题更新既有笔记并
+   * 追加版本；首次新建返回 201。
+   */
+  bookmarkImport(file: File, opts: MemoraBookmarkOptions = {}): Promise<MemoraBookmarkImportResult> {
+    return http('/api/memora/bookmarks/import', {
+      method: 'POST',
+      body: bookmarkForm(file, opts, true),
+      timeoutMs: 120_000,
     })
   },
 

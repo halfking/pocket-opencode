@@ -9,7 +9,7 @@
 #     step-003-assertCondition-AI_工具.json
 #       → "System UI isn't responding | Close app | Wait | 1:08"
 #
-#   ⇒ flow 的**第一条**断言（"AI 工具" 可见）直接红在一个
+#   ⇒ flow 的**第一条**断言（"任务" 可见）直接红在一个
 #     **本就不该红**的地方（结论会读成「App 首页坏了」）。
 #   ⇒ 定性：**环境问题**（宿主被并行会话压垮），不是产品缺陷。
 #

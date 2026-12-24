@@ -142,7 +142,7 @@ appId: com.kaixuan.opencode.pocket.sttdev
     text: ".*我知道了.*"
     optional: true
 - extendedWaitUntil:
-    visible: ".*还没有笔记.*|.*AI 工具.*|.*解锁本地数据.*|.*创建主密码.*"
+    visible: ".*还没有笔记.*|.*消息中心.*|.*Message Center.*|.*任务.*|.*解锁本地数据.*|.*创建主密码.*"
     timeout: 40000
 
 # ---- 全新并存包首启会停在「创建主密码」，先把本地库建起来 ----
@@ -187,7 +187,7 @@ appId: com.kaixuan.opencode.pocket.sttdev
       - hideKeyboard
       - tapOn: "解锁"
       - extendedWaitUntil:
-          visible: ".*AI 工具.*|.*首页.*"
+          visible: ".*消息中心.*|.*Message Center.*|.*任务.*|.*Tasks.*"
           timeout: 30000
 
 # ---- 进笔记页 → 进语音笔记列表页 ----
@@ -243,10 +243,10 @@ appId: com.kaixuan.opencode.pocket.sttdev
 #   [246,1570][294,1600] —— WebView 桥接把可点性挂在了父节点上，
 #   单次合成 tap 有时打不进去，retry 才补上。
 - tapOn:
-    text: ".*笔记.*|.*Notes.*"
+    text: ".*知识.*|.*Knowledge.*"
     retryTapIfNoChange: true
 - extendedWaitUntil:
-    visible: ".*会议纪要.*"
+    visible: ".*知识与笔记.*|.*Knowledge & Notes.*"
     timeout: 25000
 # 「全部笔记」是常驻入口（不在 v-if 里），空库也点得到 —— 这正是被修的那条。
 # 点它之前先断言它在：这一条断言就是「录音入口可达」的判据本体，

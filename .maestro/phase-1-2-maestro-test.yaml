@@ -5,7 +5,7 @@ commands:
   - extendedWaitUntil:
       visible: ".*"
       timeout: 3000
-  - tapOn: "笔记|Notes"
+  - tapOn: "知识|Knowledge"
   - extendedWaitUntil:
       visible: ".*"
       timeout: 2000

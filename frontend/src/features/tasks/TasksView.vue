@@ -192,6 +192,20 @@
       </template>
     </section>
 
+    <!-- 二次展开（2026-12-23 第一波极简）：ACC 生态与任务历史默认收起，
+         只留常驻的 ACC 待批卡片 + 这一个入口。 -->
+    <div class="acc-more">
+      <button
+        type="button"
+        class="acc-more-toggle"
+        :aria-expanded="accMoreOpen ? 'true' : 'false'"
+        data-testid="acc-more-toggle"
+        @click="accMoreOpen = !accMoreOpen"
+      >
+        <span class="acc-more-title">ACC 生态与历史</span>
+        <span class="material-symbols-outlined acc-more-chevron" :class="{ open: accMoreOpen }" aria-hidden="true">chevron_right</span>
+      </button>
+      <div v-if="accMoreOpen" class="acc-more-body">
     <!-- ACC 生态：当前任务与已上报的会话。
          这两个读面此前只有 API 没有调用方（前端门禁 check:dead-api 判为
          「新增死能力」⇒ 红的），而它们正是需求里的「获取到当前的会话和
@@ -339,6 +353,8 @@
         </div>
       </div>
     </section>
+      </div>
+    </div>
 
     <!-- Section A: Running Tasks -->
     <section class="section running-section">
@@ -356,7 +372,21 @@
         两行 chip：先按 typeGroup 折叠（工作 / 生活 / 学习 / 其他），
         再按到期收窄（逾期 / 今天 / 本周）。默认不过滤，行为与改造前一致。
       -->
-      <div class="work-filters" data-testid="task-filters">
+      <!-- 二次展开：分类与到期筛选默认收起，第一波只显示任务列表。 -->
+      <div class="work-filter-toggle-row">
+        <button
+          type="button"
+          class="filter-toggle"
+          :aria-expanded="filtersOpen ? 'true' : 'false'"
+          data-testid="task-filters-toggle"
+          @click="filtersOpen = !filtersOpen"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">filter_list</span>
+          <span>筛选</span>
+          <span v-if="filtersActive" class="filter-active-dot" aria-hidden="true" />
+        </button>
+      </div>
+      <div v-if="filtersOpen" class="work-filters" data-testid="task-filters">
         <div class="filter-row">
           <button
             v-for="g in GROUP_CHIPS"
@@ -1121,6 +1151,10 @@ const showCreateModal = ref(false)
 /** §855/D13：新建任务的「正在提交」守卫（防往返窗口内双击创建两条）。 */
 const creating = ref(false)
 const showCompleted = ref(false)
+/** 二次展开：任务分类/到期筛选面板（默认收起）。 */
+const filtersOpen = ref(false)
+/** 二次展开：ACC 生态与任务历史（默认收起）。 */
+const accMoreOpen = ref(false)
 const quickPrompt = ref('')
 
 const newTask = ref({
@@ -1380,6 +1414,8 @@ function typeLabel(type: string): string {
 
 const typeGroupFilter = ref<TaskTypeGroup | ''>('')
 const dueFilter = ref<'' | 'overdue' | 'today' | 'week'>('')
+/** 筛选面板收起时仍要让用户知道「有筛选在生效」。 */
+const filtersActive = computed(() => typeGroupFilter.value !== '' || dueFilter.value !== '')
 
 function isOverdue(task: Task, nowSec: number): boolean {
   return (task.dueAt ?? 0) > 0 && task.dueAt! < nowSec
@@ -3178,5 +3214,69 @@ function timeAgo(dateStr?: string): string {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* 二次展开（2026-12-23 第一波极简） */
+.work-filter-toggle-row {
+  display: flex;
+  padding: 0 var(--space-1) var(--space-2);
+}
+
+.filter-toggle,
+.acc-more-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.filter-toggle .material-symbols-outlined,
+.acc-more-toggle .material-symbols-outlined {
+  font-size: var(--text-xl);
+}
+
+.filter-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--brand-primary);
+}
+
+.acc-more {
+  margin: 0 0 var(--space-3);
+}
+
+.acc-more-toggle {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.acc-more-title {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+}
+
+.acc-more-chevron {
+  color: var(--text-muted);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.acc-more-chevron.open {
+  transform: rotate(90deg);
+}
+
+.acc-more-body {
+  margin-top: var(--space-2);
 }
 </style>

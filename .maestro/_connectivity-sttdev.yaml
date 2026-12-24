@@ -2,7 +2,7 @@
 #
 # 与 _connectivity.yaml 的区别只有 appId：sttdev 是调试包的独立
 # applicationIdSuffix，用于 STT 真机联调，与正式包数据隔离。
-# 正式包那条流的断言（全部正常 / AI 工具）在这里同样成立。
+# 正式包那条流的断言（全部正常 / 任务）在这里同样成立。
 #
 # ⚠️ 这里**不写 launchApp**（2026-10-04 真机实测后补）。本文件原先有
 #   `- launchApp`，后果是整批测试被它带崩：
@@ -32,8 +32,8 @@
 appId: com.kaixuan.opencode.pocket.sttdev
 ---
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 45000
-- assertVisible: "AI 工具"
+- assertVisible: "任务"
 - assertNotVisible: "^密码登录$"
 - assertNotVisible: "解锁本地数据"

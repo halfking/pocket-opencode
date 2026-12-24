@@ -6,18 +6,18 @@
 #   2. waitForAnimationToEnd
 #   3. 断言一个**不匹配**的元素（会触发 Maestro 的重试风暴）
 #
-# 这个探针只加第 1 类：点标题「AI 工具」。它是 <h1>，不可点，
+# 这个探针只加第 1 类：点标题「任务」。它是 <h1>，不可点，
 # 注入一次不会改变任何状态 —— 纯粹的「注入触摸」开销。
 appId: com.kaixuan.opencode.pocket
 ---
-- assertVisible: "AI 工具"
-- tapOn: "AI 工具"
-- assertVisible: "AI 工具"
-- tapOn: "AI 工具"
-- assertVisible: "AI 工具"
-- tapOn: "AI 工具"
-- assertVisible: "AI 工具"
-- tapOn: "AI 工具"
-- assertVisible: "AI 工具"
-- tapOn: "AI 工具"
-- assertVisible: "AI 工具"
+- assertVisible: "任务"
+- tapOn: "任务"
+- assertVisible: "任务"
+- tapOn: "任务"
+- assertVisible: "任务"
+- tapOn: "任务"
+- assertVisible: "任务"
+- tapOn: "任务"
+- assertVisible: "任务"
+- tapOn: "任务"
+- assertVisible: "任务"

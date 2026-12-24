@@ -17,7 +17,11 @@ appId: com.kaixuan.opencode.pocket
 #    所以回到任务看板必须**显式点底部导航的「首页」**，不能假设已在 #/ai。
 #    实测踩过：探针直接 tapOn "+ 新任务"，报 Element not found，
 #    而失败现场导出的树里页面标题是「会议」——是导航位置不对，不是选择器错。
-- tapOn: "首页|Home"
+- runFlow:
+    when:
+      notVisible: ".*\\+ 新任务.*"
+    commands:
+      - tapOn: "任务|Tasks"
 - extendedWaitUntil:
     visible: ".*\\+ 新任务.*"
     timeout: 30000

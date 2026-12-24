@@ -16,7 +16,7 @@ appId: com.kaixuan.opencode.pocket
     visible: ".*打开菜单.*|.*Open menu.*"
     timeout: 60000
 
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: ".*全部笔记.*|.*新建笔记.*|.*录音记一笔.*|.*解锁本地数据.*"
     timeout: 30000

@@ -26,8 +26,8 @@ appId: com.kaixuan.opencode.pocket
 - runFlow: _login.yaml
 
 # 已登录可用的稳定证据：页面标题 + 常驻交互入口
-- assertVisible: "AI 工具"
-- assertVisible: "+ 新任务"
+- assertVisible: "消息中心|Message Center"
+- assertVisible: "筛选与视图|Filters & views"
 
 # 显式排除「其实停在登录/解锁页」——这两种页面都**不含**「+ 新任务」，
 # 上面两条断言其实已经隐含排除了，这里再写一遍是为了失败时信息更直白

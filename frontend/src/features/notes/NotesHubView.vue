@@ -58,13 +58,25 @@
         </button>
       </HeaderActionsPortal>
 
-      <ScrollChromePortal>
-        <SourceFilterBar
-          v-model="source"
-          :options="sourceOptions"
-          :aria-label="t('notesHub.title')"
-        />
-      </ScrollChromePortal>
+        <!-- 第一波极简（2026-12-23）：概览一句话 + 最常用的两个入口，筛选收进二次展开。 -->
+        <section class="hub-hero" data-testid="notes-hub-hero">
+          <h1 class="hub-hero-title">{{ t('notesHub.hero.title') }}</h1>
+          <p class="hub-hero-summary">
+            {{ t('notesHub.hero.summary', { notes: counts.note, meetings: counts.meeting, pkm: counts.pkm }) }}
+          </p>
+        </section>
+
+        <!-- 个人知识库（memora）：从 see-all 列表里的第三项提升为独立入口卡。 -->
+        <button
+          type="button"
+          class="memora-entry"
+          data-testid="notes-hub-memora"
+          @click="go('/notes/memora')"
+        >
+          <span class="memora-icon material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+          <span class="memora-title">{{ t('notesHub.link.memora') }}</span>
+          <span class="material-symbols-outlined memora-chevron" aria-hidden="true">chevron_right</span>
+        </button>
 
         <!-- PKM 工作台入口：**常驻，且排在列表之前**。
              2026-10-03 真机实测改了两次位置，两次都有现场证据：
@@ -79,7 +91,7 @@
              工具入口该在手边，列表展开项才该在末尾。 -->
         <nav class="see-all see-always" :aria-label="t('notesHub.title')">
           <button type="button" class="see-all-btn" @click="go('/pkm/today')">
-            <span class="material-symbols-outlined" aria-hidden="true">sticky_note_2</span>
+            <span class="material-symbols-outlined" aria-hidden="true">note_alt</span>
             <span class="see-all-label">{{ t('notesHub.link.allPkm') }}</span>
             <span class="material-symbols-outlined see-all-chevron" aria-hidden="true">chevron_right</span>
           </button>
@@ -111,31 +123,35 @@
             <span class="see-all-label">{{ t('notesHub.link.allNotes') }}</span>
             <span class="material-symbols-outlined see-all-chevron" aria-hidden="true">chevron_right</span>
           </button>
-          <!-- 记忆库（memora 云端笔记/记忆）：每个用户独立项目，按结构呈现 +
-               检索定位 + 版本管理。常驻入口，空库用户也能进入。 -->
-          <button type="button" class="see-all-btn" data-testid="notes-hub-memora" @click="go('/notes/memora')">
-            <span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
-            <span class="see-all-label">{{ t('notesHub.link.memora') }}</span>
-            <span class="material-symbols-outlined see-all-chevron" aria-hidden="true">chevron_right</span>
-          </button>
         </nav>
+
+        <!-- 二次展开：来源筛选收进可折叠面板，默认收起；第一波列表就是「全部」。 -->
+        <div class="filter-row">
+          <button
+            type="button"
+            class="filter-toggle"
+            :aria-expanded="filtersOpen ? 'true' : 'false'"
+            data-testid="notes-hub-filter-toggle"
+            @click="filtersOpen = !filtersOpen"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">filter_list</span>
+            <span class="filter-toggle-label">{{ t('notesHub.action.expandFilters') }}</span>
+            <span v-if="source !== 'all'" class="filter-dot" aria-hidden="true" />
+          </button>
+        </div>
+        <div v-if="filtersOpen" class="filter-panel" data-testid="notes-hub-filter-panel">
+          <SourceFilterBar
+            v-model="source"
+            :options="sourceOptions"
+            :aria-label="t('notesHub.title')"
+          />
+        </div>
 
       <div v-if="loading" class="state">
         <Skeleton :count="4" />
       </div>
 
       <template v-else>
-        <!-- 概览条：只统计「加载成功」的来源，三个计数与下面的列表是同一份数据，
-             避免出现「数字说 12 条、列表只有 5 条」这种自相矛盾的界面。 -->
-        <!-- 概览只列手记与会议：PKM 的量级通常与前两者不同量纲，
-             把它塞进同一行会让「0 手记 · 0 会议」在纯 PKM 用户眼里变成
-             「我是空的」。PKM 的入口在上面的常驻条里。 -->
-        <p v-if="rows.length" class="overview" data-testid="notes-hub-overview">
-          <span>{{ t('notesHub.count.notes', { count: counts.note }) }}</span>
-          <span class="dot" aria-hidden="true">·</span>
-          <span>{{ t('notesHub.count.meetings', { count: counts.meeting }) }}</span>
-        </p>
-
         <ul v-if="rows.length" class="row-list" data-testid="notes-hub-list">
           <li v-for="row in rows" :key="`${row.kind}:${row.id}`">
             <button class="row" type="button" @click="go(row.to)">
@@ -211,7 +227,6 @@ import { useI18n } from 'vue-i18n'
 import { DbLockedState, EmptyState, Skeleton } from '../../components'
 import SourceFilterBar from '../../components/interactive/SourceFilterBar.vue'
 import HeaderActionsPortal from '../../components/layout/HeaderActionsPortal.vue'
-import ScrollChromePortal from '../../components/layout/ScrollChromePortal.vue'
 import { ICON, type IconName } from '../../constants/icons'
 import { listNotes } from '../notes/notes-store'
 import { listMeetings } from '../meetings/meetings-store'
@@ -280,6 +295,8 @@ type Source = 'all' | RowKind
 const PAGE = 50
 
 const source = ref<Source>('all')
+/** 二次展开：来源筛选面板是否展开（第一波默认收起）。 */
+const filtersOpen = ref(false)
 const loading = ref(true)
 const dbNotReady = ref(false)
 const notes = ref<{ id: string; title: string | null; content: string; updatedAt: number; createdByVoice: boolean }[]>([])
@@ -700,5 +717,106 @@ async function load() {
   font-size: var(--text-xl);
   color: var(--text-tertiary, var(--text-muted));
   flex-shrink: 0;
+}
+
+/* 第一波极简（2026-12-23） */
+.hub-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: var(--space-4) var(--space-1) var(--space-1);
+}
+
+.hub-hero-title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.hub-hero-summary {
+  margin: 0;
+  font-size: var(--text-smd);
+  color: var(--text-secondary);
+}
+
+.memora-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--brand-bg);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.memora-icon {
+  font-size: var(--text-2xl);
+  color: var(--brand-primary);
+  flex-shrink: 0;
+}
+
+.memora-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.memora-chevron {
+  font-size: var(--text-xl);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.filter-row {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.filter-toggle .material-symbols-outlined {
+  font-size: var(--text-xl);
+}
+
+.filter-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--brand-primary);
+}
+
+.filter-panel {
+  flex-shrink: 0;
+  padding: var(--space-2) 0;
+}
+
+.filter-panel :deep(.src-bar) {
+  margin: 0;
+  padding: 0;
 }
 </style>

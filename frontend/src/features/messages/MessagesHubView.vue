@@ -56,36 +56,23 @@
   <div class="msg-hub">
     <HeaderActionsPortal>
         <!--
-          标题栏动作跟着分段走，不是两套并存。
-          日历那一档要的是「新建日程」；时间线这一档要的是「全部已读 / 管理订阅」。
-          同时全渲染会挤成 3 个图标按钮——HeaderActionsPortal 的注入点
-          #app-header-actions 是全 App 唯一的一个节点，同页两份 slot 是抢同一个容器。
+          2026-12-23 第一波极简：标题栏只留一个「筛选与视图」入口，
+          原来并排的「全部已读 / 管理订阅」收进面板的快捷操作区（二次展开）。
+          日历在嵌入态不注入自己的标题栏（见 CalendarView 注释），动作上收到这里，
+          通过 CalendarView expose 出来的 openCreate 触发新建面板。
         -->
-        <template v-if="view === 'timeline'">
-          <button
-            class="hdr-action"
-            type="button"
-            :aria-label="t('messagesHub.action.markAllRead')"
-            :disabled="!visibleUnread"
-            data-testid="msg-hub-mark-all"
-            @click="markAllRead"
-          >
-            <span class="material-symbols-outlined" aria-hidden="true">done_all</span>
-          </button>
-          <button
-            class="hdr-action"
-            type="button"
-            :aria-label="t('messagesHub.action.manageFeeds')"
-            data-testid="msg-hub-manage-feeds"
-            @click="go('/rss')"
-          >
-            <span class="material-symbols-outlined" aria-hidden="true">rss_feed</span>
-          </button>
-        </template>
-        <!-- 日历在嵌入态不注入自己的标题栏（见 CalendarView 注释），动作上收到这里，
-             通过 CalendarView expose 出来的 openCreate 触发新建面板。 -->
         <button
-          v-else
+          class="hdr-action"
+          type="button"
+          :aria-label="t('messagesHub.action.openFilter')"
+          data-testid="msg-hub-filter-open"
+          @click="filterOpen = true"
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+          <span class="sr-only">{{ t('messagesHub.action.openFilter') }}</span>
+        </button>
+        <button
+          v-if="view === 'calendar'"
           class="hdr-action"
           type="button"
           :aria-label="t('calendar.action.newEvent')"
@@ -96,25 +83,85 @@
         </button>
       </HeaderActionsPortal>
 
-      <ScrollChromePortal>
-        <!-- 「看什么」：两种形态互斥。与下面的来源 chips（「看哪部分」）是两层，
-             顺序上先分层再筛选——反过来的话用户会以为月视图也被邮件的筛选管着。 -->
-        <ViewSegmentBar
-          :model-value="view"
-          :options="viewOptions"
-          :aria-label="t('messagesHub.view.label')"
-          @update:model-value="setView"
-        />
+      <!-- 第一波：只回答「今天有什么要我处理」。概览 + 一条按时间倒序的统一流。 -->
+      <section v-if="view === 'timeline'" class="hub-hero" data-testid="msg-hub-hero">
+        <p class="hub-hero-eyebrow">
+          {{ t('messagesHub.hero.eyebrow') }}<template v-if="todayLabel"> · {{ todayLabel }}</template>
+        </p>
+        <h1 class="hub-hero-title">{{ t('messagesHub.hero.title') }}</h1>
+        <p class="hub-hero-summary">
+          {{ t('messagesHub.hero.summary', { total: allRows.length, unread: globalUnread }) }}
+        </p>
+      </section>
 
-        <!-- 来源 chips 只对时间线有意义：月视图有自己的来源筛选（勾掉即隐藏一类条目），
-             再套一层「全部/邮件/订阅/任务」只会让用户以为月格被邮件的未读数影响。 -->
-        <SourceFilterBar
-          v-if="view === 'timeline'"
-          v-model="source"
-          :options="sourceOptions"
-          :aria-label="t('messagesHub.title')"
-        />
-      </ScrollChromePortal>
+      <!-- 消息分类 + 快速检索（2026-12-23）：首屏直接可用，不再需要先打开面板。
+           分类是单一维度（全部/未读/重要/邮件/订阅/任务），检索跨三来源本地过滤。 -->
+      <section v-if="view === 'timeline'" class="msg-controls" data-testid="msg-hub-controls">
+        <form class="msg-search" role="search" @submit.prevent>
+          <span class="material-symbols-outlined msg-search-icon" aria-hidden="true">search</span>
+          <input
+            v-model="query"
+            class="msg-search-input"
+            type="search"
+            enterkeyhint="search"
+            :placeholder="t('messagesHub.search.placeholder')"
+            :aria-label="t('messagesHub.search.placeholder')"
+            data-testid="msg-hub-search"
+          />
+          <button
+            v-if="query"
+            type="button"
+            class="msg-search-clear"
+            :aria-label="t('messagesHub.search.clear')"
+            data-testid="msg-hub-search-clear"
+            @click="query = ''"
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </form>
+        <div
+          class="msg-cats"
+          role="tablist"
+          :aria-label="t('messagesHub.categories.label')"
+          data-testid="msg-hub-categories"
+        >
+          <button
+            v-for="c in categoryOptions"
+            :key="c.value"
+            type="button"
+            role="tab"
+            class="msg-cat"
+            :class="{ active: activeCategory === c.value }"
+            :aria-selected="activeCategory === c.value ? 'true' : 'false'"
+            :data-testid="`msg-cat-${c.value}`"
+            @click="setCategory(c.value)"
+          >
+            <span>{{ c.label }}</span>
+            <span v-if="c.count > 0" class="msg-cat-count">{{ c.count }}</span>
+          </button>
+        </div>
+        <p v-if="query.trim()" class="search-summary" data-testid="msg-hub-search-summary">
+          <span>{{ t('messagesHub.search.results', { count: rows.length }) }}</span>
+          <button type="button" class="link-btn" data-testid="msg-hub-search-reset" @click="query = ''">
+            {{ t('messagesHub.search.clear') }}
+          </button>
+        </p>
+      </section>
+
+      <!-- 非默认分类时给一条当前视图提示，点它回到面板改筛选；默认「全部」不占位。 -->
+      <button
+        v-if="view === 'timeline' && source !== 'all'"
+        type="button"
+        class="filter-active"
+        data-testid="msg-hub-filter-active"
+        @click="filterOpen = true"
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">filter_list</span>
+        <span class="filter-active-label">
+          {{ t('messagesHub.filter.active', { name: activeCategoryLabel }) }}
+        </span>
+        <span class="material-symbols-outlined filter-active-chevron" aria-hidden="true">chevron_right</span>
+      </button>
 
       <!-- 时间线这一档的全部内容。三个来源的降级条 / 骨架屏 / 列表 / 空态
            都属于这一档：切到日历时它们必须整体消失，否则一个「邮件订阅挂了」
@@ -166,6 +213,24 @@
         </ul>
 
         <EmptyState
+          v-else-if="query.trim()"
+          icon="🔍"
+          :title="t('messagesHub.search.empty')"
+          :hint="t('messagesHub.search.emptyHint')"
+          :action-label="t('messagesHub.search.clear')"
+          size="sm"
+          @action="query = ''"
+        />
+        <EmptyState
+          v-else-if="activeCategory !== 'all'"
+          icon="🔍"
+          :title="t('messagesHub.empty.filtered')"
+          :hint="t('messagesHub.empty.filteredHint')"
+          :action-label="t('messagesHub.filter.all')"
+          size="sm"
+          @action="setCategory('all')"
+        />
+        <EmptyState
           v-else
           icon="📭"
           :title="t('messagesHub.empty.title')"
@@ -175,20 +240,6 @@
           @action="go('/rss/add')"
         />
 
-        <!-- 完整入口：chips 只切「看哪一类」，全量管理（邮件分类规则 / 订阅源）
-             需要一个能整体操作的地方。 -->
-        <nav v-if="rows.length" class="see-all" :aria-label="t('messagesHub.title')">
-          <button type="button" class="see-all-btn" @click="go('/email')">
-            <span class="material-symbols-outlined" aria-hidden="true">mail</span>
-            <span class="see-all-label">{{ t('messagesHub.action.openMail') }}</span>
-            <span class="material-symbols-outlined see-all-chevron" aria-hidden="true">chevron_right</span>
-          </button>
-          <button type="button" class="see-all-btn" @click="go('/rss')">
-            <span class="material-symbols-outlined" aria-hidden="true">rss_feed</span>
-            <span class="see-all-label">{{ t('messagesHub.action.manageFeeds') }}</span>
-            <span class="material-symbols-outlined see-all-chevron" aria-hidden="true">chevron_right</span>
-          </button>
-        </nav>
       </template>
       </template>
 
@@ -208,6 +259,71 @@
         embedded
         data-testid="msg-hub-calendar"
       />
+
+      <!-- 二次展开：筛选、视图切换与快捷操作都收进这一张面板。
+           第一波只留概览 + 列表；需要换来源或去管理页时再进来。 -->
+      <BottomSheet
+        v-model="filterOpen"
+        :title="t('messagesHub.filter.title')"
+        data-testid="msg-hub-filter-sheet"
+      >
+        <div class="sheet-group">
+          <h3 class="sheet-label">{{ t('messagesHub.view.label') }}</h3>
+          <ViewSegmentBar
+            :model-value="view"
+            :options="viewOptions"
+            :aria-label="t('messagesHub.view.label')"
+            @update:model-value="setView"
+          />
+        </div>
+
+        <div v-if="view === 'timeline'" class="sheet-group">
+          <h3 class="sheet-label">{{ t('messagesHub.filter.sources') }}</h3>
+          <SourceFilterBar
+            :model-value="source"
+            :options="sourceOptions"
+            :aria-label="t('messagesHub.filter.sources')"
+            @update:model-value="setSource"
+          />
+        </div>
+
+        <div v-if="view === 'timeline'" class="sheet-group">
+          <h3 class="sheet-label">{{ t('messagesHub.filter.quickActions') }}</h3>
+          <nav class="see-all" :aria-label="t('messagesHub.filter.quickActions')">
+            <button
+              type="button"
+              class="see-all-btn"
+              :disabled="!visibleUnread"
+              data-testid="msg-hub-mark-all"
+              @click="handleMarkAllRead"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">done_all</span>
+              <span class="see-all-label">{{ t('messagesHub.action.markAllRead') }}</span>
+              <span class="see-all-chevron material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            </button>
+            <button
+              type="button"
+              class="see-all-btn"
+              data-testid="msg-hub-manage-feeds"
+              @click="go('/rss')"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">rss_feed</span>
+              <span class="see-all-label">{{ t('messagesHub.action.manageFeeds') }}</span>
+              <span class="see-all-chevron material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            </button>
+            <button
+              type="button"
+              class="see-all-btn"
+              data-testid="msg-hub-open-mail"
+              @click="go('/email')"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+              <span class="see-all-label">{{ t('messagesHub.action.openMail') }}</span>
+              <span class="see-all-chevron material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            </button>
+          </nav>
+        </div>
+      </BottomSheet>
   </div>
 </template>
 
@@ -216,10 +332,10 @@ import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref, watch 
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { EmptyState, Skeleton } from '../../components'
+import BottomSheet from '../../components/base/BottomSheet.vue'
 import SourceFilterBar from '../../components/interactive/SourceFilterBar.vue'
 import ViewSegmentBar from '../../components/interactive/ViewSegmentBar.vue'
 import HeaderActionsPortal from '../../components/layout/HeaderActionsPortal.vue'
-import ScrollChromePortal from '../../components/layout/ScrollChromePortal.vue'
 import { ICON, type IconName } from '../../constants/icons'
 import { rssApi, type RSSItem } from '../../api/rss'
 import {notificationsApi,type Notification} from '../../api/notifications'
@@ -228,12 +344,13 @@ import {overlayRssItemStates} from '../rss/rss-item-state'
 import { useNotificationStore } from '../../stores/notification'
 import { listEmails, markRead as markEmailRead, type LocalEmail } from '../email/emails-store'
 import { notificationSourceLabel } from './sourceLabels'
+import { filterMessages, countMessageCategories, type MessageCategory } from './message-filter'
 import { hubViewQuery, parseHubView, type HubView } from './hub-view.ts'
 import { formatRelative, toEpochSeconds } from '../../utils/relative-time'
 
 defineOptions({ name: 'MessagesHubView' })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const notifications = useNotificationStore()
@@ -284,11 +401,41 @@ const PAGE = 50
  * 用户点「日历」发现下面还是一条消息流，或者月视图上方挂着「未读 12」的角标，
  * 都会去找一个并不存在的过滤关系。
  */
-const source = ref<Source>('all')
+/**
+ * 2026-12-23：分类 + 快速检索。
+ * category 是单一维度（全部/未读/重要/邮件/订阅/任务）；source 由它派生，
+ * 供底部面板的「来源」筛选与既有语义复用。query 为本地全文检索词。
+ */
+const category = ref<MessageCategory>('all')
+const query = ref('')
+const source = computed<Source>(() =>
+  category.value === 'email' || category.value === 'rss' || category.value === 'task' ? category.value : 'all',
+)
+function setCategory(next: MessageCategory) {
+  category.value = next
+}
+/** 面板里的「来源」只改来源维度：选「全部」或某个来源都会回到 source 对应的分类。 */
+function setSource(next: string) {
+  category.value = next === 'email' || next === 'rss' || next === 'task' ? next : 'all'
+}
+
 // 从 URL 起步而不是恒为 'timeline'：/messages?view=calendar 要能直接进日历档，
 // 这样「今天的日程」可以被分享/收藏。解析与 query 拼装都在 hub-view.ts 里，
 // 因为「切档不能吃掉 ?source= 深链」这条要求只有一个用例守得住，内联写会漏。
 const view = ref<HubView>(parseHubView(route.query.view))
+
+/** 二次展开面板（筛选 / 视图 / 快捷操作）。第一波不占屏。 */
+const filterOpen = ref(false)
+
+/** 今日日期（跟随应用语言，不硬编码中文格式）。 */
+const todayLabel = computed(() => {
+  try {
+    const tag = String(locale.value || '') || undefined
+    return new Intl.DateTimeFormat(tag, { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date())
+  } catch {
+    return ''
+  }
+})
 
 const viewOptions = computed(() => [
   { value: 'timeline', label: t('messagesHub.view.timeline'), icon: ICON.viewTimeline },
@@ -304,6 +451,7 @@ const viewOptions = computed(() => [
 function setView(next: string) {
   const target = parseHubView(next)
   view.value = target
+  filterOpen.value = false
   const query = hubViewQuery(target, route.query)
   // 同一个引用 = 已经在目标态，跳过这次导航（否则空转一次 replace 改写同一个 URL）
   if (query !== route.query) void router.replace({ query })
@@ -440,9 +588,7 @@ const allRows = computed<HubRow[]>(() =>
   [...emailRows.value, ...rssRows.value, ...taskRows.value].sort((a, b) => b.ts - a.ts),
 )
 
-const rows = computed<HubRow[]>(() =>
-  source.value === 'all' ? allRows.value : allRows.value.filter((r) => r.kind === source.value),
-)
+const rows = computed<HubRow[]>(() => filterMessages(allRows.value, category.value, query.value))
 
 /**
  * 「全部」chip 上的未读数必须是**全局**的，不是当前筛选的。
@@ -479,7 +625,22 @@ function sourceIcon(kind: RowKind): IconName {
   }
 }
 
+const categoryCounts = computed(() => countMessageCategories(allRows.value))
+const categoryOptions = computed(() => [
+  { value: 'all' as MessageCategory, label: t('messagesHub.filter.all'), count: categoryCounts.value.all },
+  { value: 'unread' as MessageCategory, label: t('messagesHub.category.unread'), count: categoryCounts.value.unread },
+  { value: 'important' as MessageCategory, label: t('messagesHub.category.important'), count: categoryCounts.value.important },
+  { value: 'email' as MessageCategory, label: t('messagesHub.filter.email'), count: categoryCounts.value.email },
+  { value: 'rss' as MessageCategory, label: t('messagesHub.filter.rss'), count: categoryCounts.value.rss },
+  { value: 'task' as MessageCategory, label: t('messagesHub.filter.task'), count: categoryCounts.value.task },
+])
+const activeCategory = computed<MessageCategory>(() => category.value)
+const activeCategoryLabel = computed(
+  () => categoryOptions.value.find((o) => o.value === category.value)?.label ?? '',
+)
+
 function go(to: string) {
+  filterOpen.value = false
   router.push(to)
 }
 
@@ -515,6 +676,13 @@ async function markAllRead() {
     if (done) jobs.push(done)
   }
   await Promise.allSettled(jobs)
+}
+
+/** 面板内的「全部已读」：等动作落地后关面板，回到时间线看结果。 */
+async function handleMarkAllRead() {
+  if (!visibleUnread.value) return
+  await markAllRead()
+  filterOpen.value = false
 }
 
 async function refreshRssStatuses(){
@@ -855,5 +1023,227 @@ async function load() {
   font-size: var(--text-xl);
   color: var(--text-tertiary, var(--text-muted));
   flex-shrink: 0;
+}
+
+/* 第一波极简：hero 概览（2026-12-23） */
+.hub-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-4) var(--space-1) var(--space-1);
+}
+
+.hub-hero-eyebrow {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.hub-hero-title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.hub-hero-summary {
+  margin: 0;
+  font-size: var(--text-smd);
+  color: var(--text-secondary);
+}
+
+/* 消息分类 + 快速检索（2026-12-23） */
+.msg-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.msg-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+}
+
+.msg-search:focus-within {
+  border-color: var(--brand-primary);
+}
+
+.msg-search-icon {
+  font-size: var(--text-xl);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.msg-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--text-base);
+}
+
+.msg-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.msg-search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.msg-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.msg-search-clear .material-symbols-outlined {
+  font-size: var(--text-lg);
+}
+
+/* 六个分类一律换行排布、不横向滚动：真机实测横滚会把「订阅/任务」挤出首屏（别人看不见就不算入口）。 */
+.msg-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--space-2);
+}
+
+.msg-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.msg-cat.active {
+  border-color: var(--brand-primary);
+  background: var(--brand-bg);
+  color: var(--brand-primary);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.msg-cat-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: var(--text-2xs);
+  line-height: 18px;
+  text-align: center;
+}
+
+.msg-cat.active .msg-cat-count {
+  background: var(--brand-primary);
+  color: #fff;
+}
+
+.search-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 2px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.link-btn {
+  border: none;
+  background: transparent;
+  color: var(--brand-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold, 600);
+  cursor: pointer;
+  padding: 4px 2px;
+}
+
+.filter-active {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: var(--text-smd);
+  text-align: left;
+  cursor: pointer;
+}
+
+.filter-active .material-symbols-outlined {
+  font-size: var(--text-xl);
+  color: var(--brand-primary);
+  flex-shrink: 0;
+}
+
+.filter-active-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-active-chevron {
+  color: var(--text-muted);
+}
+
+.sheet-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sheet-group + .sheet-group {
+  margin-top: var(--space-5);
+}
+
+.sheet-label {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-secondary);
+}
+
+.sheet-group :deep(.src-bar) {
+  margin: 0;
+  padding: 0;
+}
+
+.see-all-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 </style>

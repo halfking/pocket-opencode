@@ -101,7 +101,8 @@
     "flashcards": "Flashcards",
     "messages": "Messages",
     "calendar": "Calendar",
-    "accBoard": "ACC Board"
+    "accBoard": "ACC Board",
+    "knowledge": "Knowledge"
   },
   "routes": {
     "login": "Sign in",
@@ -608,13 +609,14 @@
     "action": {
       "newNote": "New note",
       "startMeeting": "Start meeting",
-      "record": "Record a note"
+      "record": "Record a note",
+      "expandFilters": "Filter"
     },
     "link": {
       "allNotes": "All notes",
       "allMeetings": "All meetings",
       "allPkm": "Open PKM",
-      "memora": "Memory library"
+      "memora": "Knowledge Base"
     },
     "empty": {
       "title": "No notes yet",
@@ -630,6 +632,10 @@
     "count": {
       "notes": "{count} notes",
       "meetings": "{count} meetings"
+    },
+    "hero": {
+      "title": "Knowledge & Notes",
+      "summary": "{notes} notes · {meetings} meetings · {pkm} PKM"
     }
   },
   "messagesHub": {
@@ -638,16 +644,23 @@
       "all": "All",
       "email": "Email",
       "rss": "Feeds",
-      "task": "Tasks"
+      "task": "Tasks",
+      "title": "Filters & views",
+      "sources": "Sources",
+      "quickActions": "Quick actions",
+      "active": "Showing: {name}"
     },
     "action": {
       "markAllRead": "Mark all read",
       "openMail": "Open mail",
-      "manageFeeds": "Manage feeds"
+      "manageFeeds": "Manage feeds",
+      "openFilter": "Filters & views"
     },
     "empty": {
       "title": "Nothing new",
-      "hint": "Important mail, subscribed news and task updates land here"
+      "hint": "Important mail, subscribed news and task updates land here",
+      "filtered": "Nothing in this category",
+      "filteredHint": "Switch back to All to see every message"
     },
     "badge": {
       "important": "Important"
@@ -661,6 +674,25 @@
     "view": {
       "label": "View",
       "timeline": "Timeline"
+    },
+    "hero": {
+      "eyebrow": "Today's messages",
+      "title": "Message Center",
+      "summary": "{total} items · {unread} unread"
+    },
+    "search": {
+      "placeholder": "Search messages…",
+      "clear": "Clear",
+      "results": "{count} matching",
+      "empty": "No matching messages",
+      "emptyHint": "Try another keyword or switch category"
+    },
+    "category": {
+      "unread": "Unread",
+      "important": "Important"
+    },
+    "categories": {
+      "label": "Categories"
     }
   },
   "timefmt": {
@@ -726,7 +758,9 @@
       "history": "Version history",
       "restore": "Restore this version",
       "confirmRestore": "Confirm restore to r{rev}",
-      "retry": "Retry"
+      "retry": "Retry",
+      "toc": "Contents",
+      "importBookmarks": "Import bookmarks"
     },
     "searchPlaceholder": "Search cloud note titles or content…",
     "memorySearchPlaceholder": "Semantic memory search…",
@@ -765,7 +799,12 @@
       "historyLoading": "Loading versions…",
       "historyEmpty": "No version history yet",
       "previewBanner": "Viewing historical version r{rev}",
-      "restoreDone": "Restored to r{from} (new version r{to})"
+      "restoreDone": "Restored to r{from} (new version r{to})",
+      "historyCurrent": "Current",
+      "diffTitle": "Changes vs current r{rev}",
+      "diffSame": "Identical to the current version",
+      "diffAdded": "+{count} added",
+      "diffRemoved": "−{count} removed"
     },
     "lifecycle": {
       "active": "Active",
@@ -783,6 +822,69 @@
     "memoriesFailed": "Failed to load memories",
     "memorySearchFailed": "Memory search failed",
     "ungrouped": "Ungrouped",
-    "memoryFallback": "Memory"
+    "memoryFallback": "Memory",
+    "toc": {
+      "title": "Contents",
+      "empty": "No headings in this note"
+    },
+    "sort": {
+      "label": "Sort",
+      "recent": "Recent",
+      "title": "Title"
+    },
+    "notebook": {
+      "label": "Notebooks"
+    },
+    "bookmark": {
+      "title": "Import browser bookmarks",
+      "intro": "Supports Bookmarks JSON or bookmark HTML exported from Chrome / Edge (≤8 MiB). Sorted automatically into a report and category notes; importing again updates existing notes and adds a new version.",
+      "pickFile": "Choose bookmark file",
+      "pasteToggle": "Or paste bookmark file content",
+      "pastePlaceholder": "Paste Bookmarks JSON or bookmark HTML…",
+      "pasteApply": "Use this content",
+      "pasteEmpty": "Paste the bookmark content first",
+      "fileSelected": "Selected: {name}",
+      "options": "Import options",
+      "scopeLabel": "Scope",
+      "scopeAll": "All bookmarks",
+      "scopeBar": "Bookmark bar only",
+      "modeLabel": "Organization",
+      "modeCategories": "Overview + category notes",
+      "modeOverview": "Overview report only",
+      "modeSingle": "Single note only",
+      "dedupe": "Merge duplicate links",
+      "preview": "Analyze",
+      "previewing": "Analyzing…",
+      "previewTitle": "Analysis result",
+      "statTotal": "Bookmarks",
+      "statUnique": "Unique links",
+      "statCategories": "Categories",
+      "statDomains": "Domains",
+      "statDuplicates": "Duplicate entries",
+      "categoryList": "Category breakdown",
+      "planTitle": "Will create {count} notes",
+      "qualityTitle": "Quality checks",
+      "qualityDuplicates": "Duplicate links: {count} groups",
+      "qualityNonWeb": "Non-web links: {count}",
+      "qualityLocal": "Local/intranet links: {count}",
+      "qualityTracking": "With tracking params: {count}",
+      "qualityEmptyTitle": "Untitled links: {count}",
+      "qualityInvalid": "Invalid links: {count}",
+      "qualityOld": "Saved before 2018: {count}",
+      "import": "Import to memory",
+      "importing": "Importing…",
+      "resultTitle": "Import finished",
+      "resultSummary": "New {created} · Updated {updated} · Removed {removed}",
+      "resultActionCreated": "New",
+      "resultActionUpdated": "Updated",
+      "resultViewNotebook": "View imported notebook",
+      "close": "Done",
+      "needFile": "Choose a file or paste bookmark content",
+      "previewFailed": "Analysis failed",
+      "importFailed": "Import failed",
+      "upstreamMissing": "The memory library does not provide bookmark import yet",
+      "retry": "Retry",
+      "reselect": "Choose again"
+    }
   }
 }

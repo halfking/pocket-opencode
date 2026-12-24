@@ -93,6 +93,53 @@ func (s *Server) userMemoraNotebook(ctx context.Context, pid string) (string, er
 	return id, nil
 }
 
+// memoraBookmarksNotebookName 是浏览器收藏夹导入的默认目标笔记本名。
+// 重复导入同一笔记本时 memora 按固定标题更新既有笔记（不重复创建），所以
+// 名字必须稳定。
+const memoraBookmarksNotebookName = "浏览器收藏夹"
+
+// userMemoraNotebookNamed 返回该 pocket 用户在 memora 项目里指定名称的
+// 笔记本 id：先找同名笔记本，没有就创建一个；按 (pid,name) 缓存。
+// 默认「手记」笔记本继续走 userMemoraNotebook（缓存 key 不变）。
+func (s *Server) userMemoraNotebookNamed(ctx context.Context, pid, name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", fmt.Errorf("memora: notebook name is required")
+	}
+	if name == memoraDefaultNotebookName {
+		return s.userMemoraNotebook(ctx, pid)
+	}
+	key := pid + "\x00" + name
+	if v, ok := s.memoraNotebooks.Load(key); ok {
+		if id, _ := v.(string); id != "" {
+			return id, nil
+		}
+	}
+	if s.memora == nil {
+		return "", fmt.Errorf("%s", memoraDisabledMsg)
+	}
+	list, err := s.memora.ListNotebooks(ctx, pid)
+	if err != nil {
+		return "", fmt.Errorf("list memora notebooks: %w", err)
+	}
+	id := ""
+	for _, nb := range list.Items {
+		if strings.TrimSpace(nb.Name) == name && strings.TrimSpace(nb.ID) != "" {
+			id = nb.ID
+			break
+		}
+	}
+	if id == "" {
+		nb, cerr := s.memora.CreateNotebook(ctx, pid, name)
+		if cerr != nil {
+			return "", fmt.Errorf("create memora notebook: %w", cerr)
+		}
+		id = nb.ID
+	}
+	s.memoraNotebooks.Store(key, id)
+	return id, nil
+}
+
 // ─── memora notebook tag 字形契约（2026-12-22 生产实测修正）─────────────
 //
 // memora 的 notebook 面在 internal/notebook/service.go 里用 tagPattern

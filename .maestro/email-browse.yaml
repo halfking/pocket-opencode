@@ -39,7 +39,7 @@ appId: com.kaixuan.opencode.pocket
 ---
 # ---------- 0. 先保证自己站在一个**有底部导航**的页面上 ----------
 # 借 messages-hub.yaml 的同一条纪律：不能假设起点是 #/ai。
-# 邮件详情页的 meta 是 bottomNav:false，那页的树里没有 /ai 的 meta.title「AI 工具」。
+# 邮件详情页的 meta 是 bottomNav:false，那页的树里没有 /ai 的 meta.title「任务」。
 #
 # ⚠️ 2026-10-12 改法（与 more-grid-reach.yaml 同因）：这条恢复 tap 的输入是**竞态** ——
 #    POCKET_REINSTALL_DRIVER 会 force-stop driver、连带打断 App，step 0 取 a11y 树
@@ -48,7 +48,7 @@ appId: com.kaixuan.opencode.pocket
 #    （optional: true）；真正的门是紧随其后的 extendedWaitUntil(30s)。
 - runFlow:
     when:
-      notVisible: ".*AI 工具.*"
+      notVisible: ".*任务.*"
     commands:
       - tapOn:
           text: "返回"
@@ -56,7 +56,7 @@ appId: com.kaixuan.opencode.pocket
       - waitForAnimationToEnd:
           timeout: 3000
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 30000
 - assertNotVisible: "密码登录"
 

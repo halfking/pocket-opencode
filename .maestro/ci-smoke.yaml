@@ -75,7 +75,7 @@ appId: com.kaixuan.opencode.pocket
     timeout: 120000
 
 # ⚠️ Android WebView无障碍树完全不可靠
-# 主界面已到达（日志确认），但"打开菜单"/"AI 工具"等文本不可见
+# 主界面已到达（日志确认），但"打开菜单"/"任务"等文本不可见
 # 改用固定延迟+截图验证策略
 - extendedWaitUntil:
     visible: ".*"

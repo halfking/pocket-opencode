@@ -1,9 +1,13 @@
 package com.kaixuan.opencode.pocket;
 
 import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebChromeClient;
@@ -19,8 +23,12 @@ import com.kaixuan.opencode.pocket.plugins.DeviceBackupPlugin;
 
 public class MainActivity extends BridgeActivity {
     private static final int REQ_PERMISSIONS = 1001;
+    private static final int REQ_FILE_CHOOSER = 1002;
     private static final String WEB_AUDIO_CAPTURE = "android.webkit.resource.AUDIO_CAPTURE";
     private static final String WEB_VIDEO_CAPTURE = "android.webkit.resource.VIDEO_CAPTURE";
+
+    /** WebView <input type="file"> 挂起的回调；系统文件选择器返回后回填。 */
+    private ValueCallback<Uri[]> pendingFileChooser = null;
 
     /** 最近一次系统栏 insets（CSS px）。insets 在 WebView 加载前就会派发一次，
         那次 evaluateJavascript 会随页面加载丢失，所以缓存下来在窗口获得焦点时重放。 */
@@ -144,6 +152,8 @@ public class MainActivity extends BridgeActivity {
             webSettings.setMediaPlaybackRequiresUserGesture(false);
             // 拦截 WebChromeClient.onPermissionRequest：getUserMedia 时若 app 未持
             // RECORD_AUDIO / CAMERA 会直接 NotAllowedError。grant 前先申请对应运行时权限。
+            // onShowFileChooser：WebView 默认不处理 <input type="file">（点了没反应），
+            // 书签导入/附件选择需要拉起系统文件选择器并回填 Uri。
             getBridge().getWebView().setWebChromeClient(new WebChromeClient() {
                 @Override
                 public void onPermissionRequest(final PermissionRequest request) {
@@ -157,8 +167,54 @@ public class MainActivity extends BridgeActivity {
                         }
                     });
                 }
+
+                @Override
+                public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                    if (pendingFileChooser != null) {
+                        pendingFileChooser.onReceiveValue(null);
+                    }
+                    pendingFileChooser = callback;
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+                            "application/json", "text/html", "text/plain", "application/octet-stream"
+                    });
+                    try {
+                        startActivityForResult(intent, REQ_FILE_CHOOSER);
+                    } catch (Exception e) {
+                        pendingFileChooser = null;
+                        callback.onReceiveValue(null);
+                        return false;
+                    }
+                    return true;
+                }
             });
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE_CHOOSER) {
+            if (pendingFileChooser != null) {
+                Uri[] results = null;
+                if (resultCode == Activity.RESULT_OK && data != null) {
+                    if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                        int count = data.getClipData().getItemCount();
+                        results = new Uri[count];
+                        for (int i = 0; i < count; i++) {
+                            results[i] = data.getClipData().getItemAt(i).getUri();
+                        }
+                    } else if (data.getData() != null) {
+                        results = new Uri[] { data.getData() };
+                    }
+                }
+                pendingFileChooser.onReceiveValue(results);
+                pendingFileChooser = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     private boolean hasWebResource(PermissionRequest request, String resource) {

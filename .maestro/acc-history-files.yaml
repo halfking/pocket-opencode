@@ -29,7 +29,7 @@ appId: com.kaixuan.opencode.pocket
 ---
 # ---------- 0. 前置：harness 已真实登录，起点是 #/ai ----------
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 15000
@@ -119,7 +119,13 @@ appId: com.kaixuan.opencode.pocket
 # 关掉菜单（否则它盖住下面的卡片）
 - back
 
-# ---- 6. ★ 任务历史卡片在页面上 ----
+# ---- 6. ★ 任务历史卡片在页面上（2026-12-23：ACC 生态与历史默认收起，先展开）----
+- extendedWaitUntil:
+    visible: ".*ACC 生态与历史.*"
+    timeout: 30000
+- tapOn:
+    text: ".*ACC 生态与历史.*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: ".*任务历史与产出.*"
     timeout: 30000

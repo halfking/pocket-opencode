@@ -409,6 +409,72 @@ func (c *HTTPClient) doV2Project(ctx context.Context, projectID, method, path st
 	return nil
 }
 
+// doV2ProjectRaw 用原始请求体转发一次 /api/v2 请求，返回原始响应字节与上游
+// 状态码。与 doV2Project 的差别只在 body：multipart/form-data 的 boundary
+// 必须逐字透传（先解析再 JSON 重编码会丢掉 boundary），书签文件原文同理。
+// 非 2xx 仍返回 *UpstreamError，Body 保留完整错误响应（上层可原样透传
+// 400/412/413 的结构化 error/detail）。
+func (c *HTTPClient) doV2ProjectRaw(ctx context.Context, projectID, method, path, contentType string, body []byte, extraHdrs map[string]string) ([]byte, int, error) {
+	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, 0, fmt.Errorf("memora: build request: %w", err)
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	for k, v := range extraHdrs {
+		req.Header.Set(k, v)
+	}
+	req.Header.Set("X-Tenant-Id", c.TenantID)
+	req.Header.Set("X-Project-Id", c.effectiveProject(projectID))
+	if tok, terr := c.getOrSignV2Token(); terr != nil {
+		return nil, 0, fmt.Errorf("memora: sign v2 token: %w", terr)
+	} else if tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return nil, 0, fmt.Errorf("memora: %s %s: %w", method, path, err)
+	}
+	defer resp.Body.Close()
+	// 8 MiB 与书签文件上限同量级；书签导入的响应含分类/主题/笔记清单，比单条
+	// 笔记详情大，不能沿用 doV2Project 的 4 MiB 上限。
+	data, rerr := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if rerr != nil {
+		return nil, resp.StatusCode, fmt.Errorf("memora: %s %s: read: %w", method, path, rerr)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, resp.StatusCode, &UpstreamError{
+			Method: method, Path: path, StatusCode: resp.StatusCode,
+			Body: strings.TrimSpace(string(data)),
+		}
+	}
+	return data, resp.StatusCode, nil
+}
+
+// PreviewBookmarksProject 转发浏览器书签导入预览（POST
+// /api/v2/notebook/imports/bookmarks/preview）。请求体原样透传：multipart
+// 保留 boundary 与文件字段，JSON/HTML 原文走 query 参数。不写库。
+func (c *HTTPClient) PreviewBookmarksProject(ctx context.Context, projectID, contentType string, body []byte, query url.Values) ([]byte, error) {
+	path := notebookBase + "/imports/bookmarks/preview"
+	if enc := query.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	data, _, err := c.doV2ProjectRaw(ctx, projectID, http.MethodPost, path, contentType, body, nil)
+	return data, err
+}
+
+// ImportBookmarksProject 转发浏览器书签导入（POST
+// /api/v2/notebook/imports/bookmarks），返回原始 JSON 与上游状态码（首次
+// 新建 201、全部更新 200）。
+func (c *HTTPClient) ImportBookmarksProject(ctx context.Context, projectID, contentType string, body []byte, query url.Values) ([]byte, int, error) {
+	path := notebookBase + "/imports/bookmarks"
+	if enc := query.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	return c.doV2ProjectRaw(ctx, projectID, http.MethodPost, path, contentType, body, nil)
+}
+
 // do 发起一次 JSON 请求并解码响应。非 2xx 一律 error（信息含状态码与响应片段）。
 func (c *HTTPClient) do(ctx context.Context, method, path string, body any, out any) error {
 	return c.doProject(ctx, "", method, path, body, out)

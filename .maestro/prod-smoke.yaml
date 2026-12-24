@@ -87,7 +87,7 @@ appId: com.kaixuan.opencode.pocket
 - assertNotVisible: "解锁本地数据"
 - assertNotVisible: "企业账号登录"
 - assertNotVisible: "创建主密码"
-- assertVisible: ".*AI 工具.*"
+- assertVisible: ".*任务.*"
 - takeScreenshot: "prod-smoke-01-home"
 
 # ⚠️ 本地加密库的解锁守卫可能在首次进入受保护路由时才弹
@@ -102,7 +102,7 @@ appId: com.kaixuan.opencode.pocket
       - extendedWaitUntil:
           notVisible: ".*解锁本地数据.*"
           timeout: 60000
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: ".*录音记一笔.*|.*新建笔记.*|.*全部笔记.*|.*解锁本地数据.*"
     timeout: 30000
@@ -138,9 +138,9 @@ appId: com.kaixuan.opencode.pocket
 - assertVisible: ".*智能体市场.*|.*技能市场.*"
 - takeScreenshot: "prod-smoke-04-more"
 
-- tapOn: "首页|Home"
+- tapOn: "任务|Tasks"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: "任务|Tasks"
     timeout: 30000
 - assertVisible: ".*快速提问.*"
 - assertNotVisible: "企业账号登录"

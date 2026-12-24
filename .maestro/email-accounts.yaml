@@ -23,9 +23,9 @@ appId: com.kaixuan.opencode.pocket
 ---
 # ---------- 0. harness preflight 已真实登录，起点是 #/ai ----------
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 45000
-- assertVisible: "AI 工具"
+- assertVisible: "任务"
 - assertNotVisible: "密码登录"
 
 # ---------- 1. 进「更多」 ----------

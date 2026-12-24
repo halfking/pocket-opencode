@@ -480,12 +480,12 @@ watch(foldHingePx, (v) => {
  *
  * 兜底仍按 sessionStorage 标记判断是否"从首页栈出发"（根路由 `/ai` 等）：
  *  1. 从首页 push 来的 → router.back() 回首页，结果可预测；
- *  2. 就在首页根 → router.back() 会落到 entry 空白页，改用 push('/ai')。
+ *  2. 就在首页根 → router.back() 会落到 entry 空白页，改用 push('/messages')。
  * 这样不依赖 window.history.length，避免 Capacitor WebView 启动期 length
  * 起点异常与深链入口干扰。
  */
 async function goBack() {
-  const FALLBACK_HOME = '/ai'
+  const FALLBACK_HOME = '/messages'
   const outcome = await dispatchBack(shellRuntime)
   // page-popped 表示已由仲裁器完成回退；overlay-* / blocked 都已就地处理。
   if (outcome.kind === 'page-popped') return

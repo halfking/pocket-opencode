@@ -11,7 +11,7 @@ env:
 - takeScreenshot: "notes-only-00-login-complete"
 
 # 直接测试笔记（完全复制 Smoke 测试的成功流程）
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: "新建笔记|New note"
     timeout: 15000

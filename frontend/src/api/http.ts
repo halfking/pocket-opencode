@@ -166,7 +166,10 @@ async function httpOnce<T = any>(path: string, opts: HttpOptions, session: AuthS
     for (const key of Object.keys(headers)) if (key.toLowerCase() === 'authorization') delete headers[key]
     headers.Authorization = `Bearer ${resource.token}`
   } else if (auth.token) headers['Authorization'] = `Bearer ${auth.token}`
-  if (init.body && !headers['Content-Type']) {
+  // FormData 必须由浏览器自动生成带 boundary 的 multipart Content-Type，
+  // 不能在这里改成 application/json（否则服务端无法解析 multipart 字段）。
+  const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData
+  if (init.body && !isFormData && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json'
   }
 

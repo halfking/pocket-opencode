@@ -29,7 +29,7 @@ appId: com.kaixuan.opencode.pocket
     clearState: true
 
 - extendedWaitUntil:
-    visible: ".*AI Work Mess.*|.*AI 工具.*"
+    visible: ".*AI Work Mess.*|.*任务.*"
     timeout: 60000
 
 # 执行登录流程（处理四种状态：已登录/未登录/锁定/无主密码）
@@ -42,11 +42,11 @@ appId: com.kaixuan.opencode.pocket
 # ═══════════════════════════════════════════════════════════════════
 
 # ───────────────────────────────────────────────────────────────────
-# 1.1 AI 工具 - 任务看板
+# 1.1 任务 - 任务看板
 # ───────────────────────────────────────────────────────────────────
 - tapOn: "^首页$|^Home$|^AI$"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 10000
 
 - assertVisible: ".*快速提问.*"
@@ -63,7 +63,7 @@ appId: com.kaixuan.opencode.pocket
 - tapOn:
     point: "135,2243"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 10000
 - takeScreenshot: "suite-02b-back-to-home"
 
@@ -72,7 +72,7 @@ appId: com.kaixuan.opencode.pocket
 # ───────────────────────────────────────────────────────────────────
 # 1.2 笔记 - 创建与录音
 # ───────────────────────────────────────────────────────────────────
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: "新建笔记|New note"
     timeout: 15000
@@ -273,7 +273,7 @@ appId: com.kaixuan.opencode.pocket
 # 返回首页
 - tapOn: "^首页$|^Home$|^AI$"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 10000
 
 - assertVisible: ".*快速提问.*"

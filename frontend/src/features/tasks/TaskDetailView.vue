@@ -237,7 +237,7 @@ async function confirmDelete() {
     // 必须在 push 之前登记：push 之后列表页立刻被激活，
     // 顺序反了 consumeListDirty 会读到还没置位的状态。
     markListDirty('tasks')
-    router.push('/ai')
+    router.push('/tasks')
   } catch (e) {
     console.error('Failed to delete task:', e)
     toast.error('删除失败，请重试')

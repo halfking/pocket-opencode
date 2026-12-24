@@ -48,7 +48,7 @@ export const ICON = {
 
   // ── features/more/MoreHubView.vue：导航网格与市场入口 ──
   moreForum: 'forum',
-  moreNotes: 'sticky_note_2',
+  moreNotes: 'note_alt',
   moreMail: 'mail',
   moreRss: 'rss_feed',
   moreLock: 'lock',
@@ -82,7 +82,7 @@ export const ICON = {
   // ── features/notes/NotesHubView.vue：统一流的来源图标（switch 早返回）──
   hubSourceNote: 'edit_note',
   hubSourceMeeting: 'event',
-  hubSourcePkm: 'sticky_note_2',
+  hubSourcePkm: 'note_alt',
 
   // ── features/messages/MessagesHubView.vue：统一时间线的来源图标 ──
   msgSourceEmail: 'mail',
@@ -155,12 +155,12 @@ export const ICON = {
 
   // ── features/settings/StorageSyncSection.vue：六模块行的数据表图标 ──
   // 存储与同步策略（storage-sync）。名字全部取自**已登记**的图标
-  // （chat_bubble/studySourceChat、mail、rss_feed、sticky_note_2、mic/navMic、
+  // （chat_bubble/studySourceChat、mail、rss_feed、note_alt、mic/navMic、
   // task_alt/calendarSourceTask），确保已在字体子集里成形。
   storageSyncChat: 'chat_bubble',
   storageSyncEmail: 'mail',
   storageSyncRss: 'rss_feed',
-  storageSyncNotes: 'sticky_note_2',
+  storageSyncNotes: 'note_alt',
   storageSyncMeetings: 'mic',
   storageSyncTasks: 'task_alt',
 } as const

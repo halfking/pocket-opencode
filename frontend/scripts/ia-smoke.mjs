@@ -182,15 +182,15 @@ async function checkNoRawKeys(page, where) {
 console.log('\n【1】BottomNav 四个一级 tab')
 {
   const { page, ctx, errs } = await newSession()
-  await goto(page, '/ai')
+  await goto(page, '/messages')
   const tabs = await page.$$eval('nav.bottom-nav a.nav-item', (els) =>
     els.map((e) => ({ label: e.querySelector('.label')?.textContent?.trim(), href: e.getAttribute('href') })),
   )
   tabs.length === 4 ? ok('tab 数量为 4') : bad('tab 数量为 4', `实际 ${tabs.length}`)
   for (const e of [
-    { label: '首页', href: '#/ai' },
-    { label: '笔记', href: '#/notes' },
     { label: '消息', href: '#/messages' },
+    { label: '任务', href: '#/tasks' },
+    { label: '知识', href: '#/notes' },
     { label: '更多', href: '#/more' },
   ]) {
     const got = tabs.find((t) => t.label === e.label)
@@ -210,6 +210,9 @@ console.log('\n【2】/notes 笔记 Hub（笔记 + 会议纪要 + PKM）')
   const inNotes = page.url().includes('#/notes')
   inNotes ? ok('解锁后回到 /notes') : bad('解锁后回到 /notes', page.url())
   ;(await page.$('.notes-hub')) ? ok('.notes-hub 根节点渲染') : bad('.notes-hub 根节点渲染', '未找到')
+  // 2026-12-23 第一波极简：来源 chips 收进「筛选」二次展开，先展开再断言。
+  const filterToggle = await page.$('[data-testid="notes-hub-filter-toggle"]')
+  if (filterToggle) { await filterToggle.click(); await page.waitForTimeout(300) }
   const chips = await page.$$eval('[data-testid^="src-chip-"]', (els) => els.map((e) => e.textContent.trim()))
   chips.length === 4 ? ok('4 个来源 chips 渲染', chips.join(' / ')) : bad('4 个来源 chips 渲染', `实际 ${chips.length}：${chips.join(' / ')}`)
   await checkNoRawKeys(page, '/notes')
@@ -233,6 +236,15 @@ console.log('\n【3】/messages 消息 Hub（邮件 + 订阅 + 任务）')
   const inMsg = page.url().includes('#/messages')
   inMsg ? ok('解锁后回到 /messages') : bad('解锁后回到 /messages', page.url())
   ;(await page.$('.msg-hub')) ? ok('.msg-hub 根节点渲染') : bad('.msg-hub 根节点渲染', '未找到')
+  ;(await page.$('[data-testid="msg-hub-hero"]')) ? ok('消息概览 hero 渲染') : bad('消息概览 hero 渲染', '未找到')
+  // 2026-12-23：分类 + 快速检索必须在首屏直接可用（不依赖「筛选与视图」面板）。
+  ;(await page.$('[data-testid="msg-hub-controls"]')) ? ok('消息检索/分类区渲染') : bad('消息检索/分类区渲染', '未找到')
+  ;(await page.$('[data-testid="msg-hub-search"]')) ? ok('快速检索框渲染') : bad('快速检索框渲染', '未找到')
+  const cats = await page.$$eval('[data-testid^="msg-cat-"]', (els) => els.map((e) => e.textContent.trim()))
+  cats.length === 6 ? ok('6 个分类 chips 渲染', cats.join(' / ')) : bad('6 个分类 chips 渲染', `实际 ${cats.length}：${cats.join(' / ')}`)
+  // 2026-12-23 第一波极简：筛选与视图收进 BottomSheet 二次展开，先打开面板再断言。
+  const filterOpen = await page.$('[data-testid="msg-hub-filter-open"]')
+  if (filterOpen) { await filterOpen.click(); await page.waitForTimeout(400) }
   const chips = await page.$$eval('[data-testid^="src-chip-"]', (els) => els.map((e) => e.textContent.trim()))
   chips.length === 4 ? ok('4 个来源 chips 渲染', chips.join(' / ')) : bad('4 个来源 chips 渲染', `实际 ${chips.length}：${chips.join(' / ')}`)
   await checkNoRawKeys(page, '/messages')
@@ -267,6 +279,28 @@ for (const [hash, sel, name] of [
   const landed = page.url().includes(`#${hash}`)
   landed ? ok(`${name} 可直达`) : bad(`${name} 可直达`, page.url())
   ;(await page.$(sel)) ? ok(`${name} 渲染`) : bad(`${name} 渲染`, `未找到 ${sel}`)
+  await ctx.close()
+}
+
+// ---------- 6. /notes/memora 记忆库（WIKI 布局 / 笔记本 / 收藏夹导入） ----------
+console.log('\n【6】/notes/memora 记忆库（WIKI 布局 + 收藏夹导入入口）')
+{
+  const { page, ctx, errs } = await newSession()
+  await goto(page, '/notes/memora')
+  ;(await page.$('[data-testid="memora-view"]')) ? ok('memora 根节点渲染') : bad('memora 根节点渲染', '未找到')
+  ;(await page.$('[data-testid="memora-note-search-input"]')) ? ok('搜索框渲染') : bad('搜索框渲染', '未找到')
+  const sortBtns = await page.$$('[data-testid="memora-sort-recent"], [data-testid="memora-sort-title"]')
+  sortBtns.length === 2 ? ok('排序控件渲染') : bad('排序控件渲染', `实际 ${sortBtns.length}`)
+  const bm = await page.$('[data-testid="memora-bookmark-inline"]')
+  if (bm) {
+    await bm.click()
+    await page.waitForTimeout(400)
+  }
+  ;(await page.$('[data-testid="memora-bookmark-sheet"]'))
+    ? ok('收藏夹导入浮层可打开')
+    : bad('收藏夹导入浮层可打开', '未找到')
+  await checkNoRawKeys(page, '/notes/memora')
+  errs.length ? bad('/notes/memora 无控制台错误', errs.slice(0, 2).join(' | ')) : ok('/notes/memora 无控制台错误')
   await ctx.close()
 }
 

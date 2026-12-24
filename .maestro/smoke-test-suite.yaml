@@ -20,7 +20,7 @@ appId: com.kaixuan.opencode.pocket
 
 # 等待应用启动完成
 - extendedWaitUntil:
-    visible: ".*AI Work Mess.*|.*AI 工具.*"
+    visible: ".*AI Work Mess.*|.*任务.*"
     timeout: 90000
 
 # ⚠️ CI E2E模式：等待登录页完全加载
@@ -53,15 +53,15 @@ appId: com.kaixuan.opencode.pocket
 # ═══════════════════════════════════════════════════════════════════
 
 # 验证首页
-- assertVisible: ".*AI 工具.*"
+- assertVisible: ".*任务.*"
 - assertVisible: ".*快速提问.*"
 
 # 验证笔记
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 - extendedWaitUntil:
     visible: ".*"
     timeout: 2000
-- assertVisible: "笔记|Notes"
+- assertVisible: "知识|Knowledge"
 - takeScreenshot: "smoke-02-notes"
 
 # 验证消息
@@ -85,7 +85,7 @@ appId: com.kaixuan.opencode.pocket
 - extendedWaitUntil:
     visible: ".*"
     timeout: 2000
-- assertVisible: ".*AI 工具.*"
+- assertVisible: ".*任务.*"
 
 # ═══════════════════════════════════════════════════════════════════
 # 核心功能快速测试
@@ -112,7 +112,7 @@ appId: com.kaixuan.opencode.pocket
     timeout: 15000
 
 # 测试笔记创建入口
-- tapOn: "笔记|Notes"
+- tapOn: "知识|Knowledge"
 # ⚠️ 原来写 visible: ".*" + timeout 1000 —— ".*" 能匹配页面上**任何**文本，
 #    这个 wait 等于没等，页面还没切完就往下点了。改成等一个页面特征文案。
 - extendedWaitUntil:
@@ -145,7 +145,7 @@ appId: com.kaixuan.opencode.pocket
 
 - tapOn: "^首页$|^Home$|^AI$"
 - extendedWaitUntil:
-    visible: ".*AI 工具.*"
+    visible: ".*任务.*"
     timeout: 10000
 
 - assertVisible: ".*快速提问.*"

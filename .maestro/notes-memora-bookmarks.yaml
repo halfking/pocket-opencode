@@ -1,0 +1,116 @@
+# Maestro 真机功能流 · 浏览器收藏夹导入（粘贴内容路径，2026-12-23）
+#
+# 前置：pocketd + memora 均支持 /api/memora/bookmarks/*（211）。
+# 路径：知识 tab → 个人知识库 → 导入收藏夹 → 粘贴书签内容 → 分析预览 →
+#       导入记忆库 → 导入完成 → 查看导入的笔记本。
+#
+# 运行：
+#   POCKET_SERIAL=4c308e2e POCKET_API_BASE=https://openpocket.itestu.cn \
+#   POCKET_DEV_USER=admin POCKET_DEV_PASS="$SSO_PASS" \
+#   POCKET_SSO_USER=admin POCKET_SSO_PASS="$SSO_PASS" POCKET_MASTER=PocketTest2026 \
+#   node scripts/maestro-run.mjs .maestro/notes-memora-bookmarks.yaml
+appId: com.kaixuan.opencode.pocket
+---
+- extendedWaitUntil:
+    visible: ".*企业账号登录.*|.*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*消息中心.*|.*Message Center.*"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: ".*企业账号登录.*"
+    commands:
+      - tapOn: "用户名"
+      - eraseText
+      - inputText: ${POCKET_SSO_USER}
+      - tapOn: "密码"
+      - eraseText
+      - inputText: ${POCKET_SSO_PASS}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          visible: ".*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*创建主密码.*|.*消息中心.*|.*Message Center.*"
+          timeout: 60000
+      - runFlow:
+          when:
+            visible: "^跳过$"
+          commands:
+            - tapOn: "^跳过$"
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+
+# 进「知识」tab → 个人知识库（记忆库）
+- tapOn: "知识|Knowledge"
+- extendedWaitUntil:
+    visible: ".*个人知识库.*|.*解锁本地数据.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+- tapOn: "个人知识库|Personal knowledge"
+- extendedWaitUntil:
+    visible: ".*搜索云端笔记标题或正文.*|.*加载记忆库失败.*"
+    timeout: 30000
+
+# 打开收藏夹导入浮层（工具栏上的「导入收藏夹」）
+- tapOn: "导入收藏夹|Import bookmarks"
+- extendedWaitUntil:
+    visible: ".*导入浏览器收藏夹.*|.*Import browser bookmarks.*"
+    timeout: 15000
+- takeScreenshot: "logs/maestro/memora-bookmark-sheet"
+
+# 粘贴一段最小 Chrome Bookmarks JSON（不含空格，减少 IME 干扰）
+- tapOn: ".*粘贴书签文件内容.*|.*paste bookmark file content.*"
+- extendedWaitUntil:
+    visible: ".*粘贴 Bookmarks JSON.*|.*Paste Bookmarks JSON.*"
+    timeout: 15000
+- tapOn: ".*粘贴 Bookmarks JSON.*|.*Paste Bookmarks JSON.*"
+- inputText: '{"roots":{"bookmark_bar":{"children":[{"type":"url","name":"MaestroBookmark","url":"https://example.com"}]}}}'
+- tapOn: ".*使用内容.*|.*Use this content.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+
+# 分析预览
+- tapOn: "分析预览|Analyze"
+- extendedWaitUntil:
+    visible: ".*分析结果.*|.*Analysis result.*|.*分析失败.*|.*Analysis failed.*|.*收藏夹导入接口.*"
+    timeout: 30000
+- assertVisible: ".*分析结果.*|.*Analysis result.*"
+- takeScreenshot: "logs/maestro/memora-bookmark-preview"
+
+# 导入记忆库
+- scrollUntilVisible:
+    element:
+      text: ".*导入记忆库.*|.*Import to memory.*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "导入记忆库|Import to memory"
+- extendedWaitUntil:
+    visible: ".*导入完成.*|.*Import finished.*|.*导入失败.*|.*Import failed.*"
+    timeout: 60000
+- assertVisible: ".*导入完成.*|.*Import finished.*"
+- takeScreenshot: "logs/maestro/memora-bookmark-result"
+
+# 查看导入的笔记本
+- scrollUntilVisible:
+    element:
+      text: ".*查看导入的笔记本.*|.*View imported notebook.*"
+    direction: UP
+    timeout: 10000
+- tapOn: "查看导入的笔记本|View imported notebook"
+- extendedWaitUntil:
+    visible: ".*浏览器收藏夹.*|.*MaestroBookmark.*|.*浏览器收藏夹分析报告.*"
+    timeout: 30000
+- takeScreenshot: "logs/maestro/memora-bookmark-notebook"
