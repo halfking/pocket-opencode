@@ -64,6 +64,9 @@
           <span class="badge">r{{ shownDetail.revision || shownDetail.current_version || 1 }}</span>
           <span class="badge">{{ lifecycleLabel(shownDetail.lifecycle) }}</span>
           <span v-if="shownDetail.updated_at">{{ t('memoraNotes.detail.updated', { time: fmtTime(shownDetail.updated_at) }) }}</span>
+          <span v-if="readingChars > 0" data-testid="memora-detail-reading">
+            {{ t('memoraNotes.detail.readingMeta', { chars: readingChars, minutes: readingMinutes }) }}
+          </span>
         </p>
         <p v-if="visibleTags(shownDetail.tags).length" class="chip-row">
           <span v-for="tg in visibleTags(shownDetail.tags)" :key="tg" class="chip static">#{{ tg }}</span>
@@ -1178,7 +1181,20 @@ const shownDetail = computed(() => historicalPreview.value || detail.value)
 const currentRevision = computed(() => detail.value?.revision || detail.value?.current_version || 0)
 
 /** WIKI 阅读排版：白名单清洗后的 HTML + 标题目录（无 HTML 时回退纯文本）。 */
-const detailWiki = computed(() => renderWikiContent(shownDetail.value?.html, shownDetail.value?.plain_text))
+const detailWiki = computed(() =>
+  renderWikiContent(shownDetail.value?.html, shownDetail.value?.plain_text, {
+    title: shownDetail.value?.title,
+  }),
+)
+
+/** 阅读元信息：字数（去空白）与预计阅读时长（约 350 字/分钟，最少 1 分钟）。 */
+const readingChars = computed(() => {
+  const n = shownDetail.value
+  if (!n) return 0
+  const raw = n.plain_text || (n.html || '').replace(/<[^>]*>/g, ' ')
+  return raw.replace(/\s+/g, '').length
+})
+const readingMinutes = computed(() => Math.max(1, Math.ceil(readingChars.value / 350)))
 
 /** 版本差异用的纯文本：优先 plain_text，缺失时从 HTML 粗提。 */
 function detailPlainText(n?: MemoraNoteDetail | null): string {
@@ -1794,44 +1810,68 @@ onMounted(async () => {
   color: var(--text-muted);
 }
 .wiki-content {
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-card);
-  font-size: var(--text-sm);
-  line-height: 1.75;
+  font-size: var(--text-md);
+  line-height: 1.8;
   color: var(--text-primary);
   word-break: break-word;
   overflow-wrap: anywhere;
 }
+.wiki-content :deep(h1:first-child),
+.wiki-content :deep(h2:first-child),
+.wiki-content :deep(h3:first-child),
+.wiki-content :deep(p:first-child),
+.wiki-content :deep(ul:first-child),
+.wiki-content :deep(ol:first-child),
+.wiki-content :deep(blockquote:first-child),
+.wiki-content :deep(pre:first-child),
+.wiki-content :deep(.wiki-table-wrap:first-child) { margin-top: 0; }
+.wiki-content :deep(h1:last-child),
+.wiki-content :deep(h2:last-child),
+.wiki-content :deep(h3:last-child),
+.wiki-content :deep(p:last-child),
+.wiki-content :deep(ul:last-child),
+.wiki-content :deep(ol:last-child),
+.wiki-content :deep(blockquote:last-child),
+.wiki-content :deep(pre:last-child),
+.wiki-content :deep(.wiki-table-wrap:last-child) { margin-bottom: 0; }
 .wiki-content :deep(h1),
 .wiki-content :deep(h2),
 .wiki-content :deep(h3),
 .wiki-content :deep(h4),
 .wiki-content :deep(h5),
 .wiki-content :deep(h6) {
-  margin: var(--space-4) 0 var(--space-2);
+  margin: var(--space-5) 0 var(--space-2);
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--text-primary);
 }
-.wiki-content :deep(h1) { font-size: var(--text-xl); }
+.wiki-content :deep(h1) { font-size: var(--text-lg); }
 .wiki-content :deep(h2) {
   font-size: var(--text-lg);
-  padding-bottom: 4px;
+  padding-bottom: 5px;
   border-bottom: 1px solid var(--border);
 }
-.wiki-content :deep(h3) { font-size: var(--text-base); }
+.wiki-content :deep(h3) { font-size: var(--text-md); }
 .wiki-content :deep(h4),
 .wiki-content :deep(h5),
-.wiki-content :deep(h6) { font-size: var(--text-sm); }
+.wiki-content :deep(h6) {
+  font-size: var(--text-base);
+  color: var(--text-secondary);
+}
 .wiki-content :deep(p) { margin: 0 0 var(--space-3); }
 .wiki-content :deep(ul),
 .wiki-content :deep(ol) {
   margin: 0 0 var(--space-3);
-  padding-left: 1.35em;
+  padding-left: 1.3em;
 }
-.wiki-content :deep(li) { margin: 2px 0; }
+.wiki-content :deep(li) { margin: 4px 0; }
+.wiki-content :deep(li::marker) { color: var(--brand-primary); }
+.wiki-content :deep(li > ul),
+.wiki-content :deep(li > ol) { margin: var(--space-1) 0 0; }
 .wiki-content :deep(a) {
   color: var(--brand-primary);
   text-decoration: underline;
@@ -1847,6 +1887,7 @@ onMounted(async () => {
   border-radius: 4px;
   background: var(--bg-subtle);
   font-size: 0.92em;
+  word-break: break-word;
 }
 .wiki-content :deep(pre) {
   margin: 0 0 var(--space-3);
@@ -1856,6 +1897,7 @@ onMounted(async () => {
   overflow-x: auto;
   white-space: pre;
   font-size: var(--text-xs);
+  line-height: 1.6;
 }
 .wiki-content :deep(pre code) { padding: 0; background: transparent; }
 .wiki-content :deep(blockquote) {
@@ -1866,10 +1908,53 @@ onMounted(async () => {
   background: var(--brand-bg);
   color: var(--text-secondary);
 }
+.wiki-content :deep(blockquote p:last-child) { margin-bottom: 0; }
 .wiki-content :deep(hr) {
   margin: var(--space-4) 0;
   border: 0;
   border-top: 1px solid var(--border);
+}
+.wiki-content :deep(.wiki-table-wrap) {
+  margin: 0 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.wiki-content :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-smd);
+  line-height: 1.55;
+}
+.wiki-content :deep(th),
+.wiki-content :deep(td) {
+  padding: var(--space-2) var(--space-2-5);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+  /* 表格单元格不按字符折断（避免「未分类」「100.0%」被拆两行）；超宽交给 .wiki-table-wrap 横滚 */
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+.wiki-content :deep(th) {
+  background: var(--bg-subtle);
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.wiki-content :deep(tbody tr:last-child td),
+.wiki-content :deep(tbody tr:last-child th) { border-bottom: 0; }
+.wiki-content :deep(caption) {
+  padding: 6px var(--space-2-5);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: left;
+}
+.wiki-content :deep(dt) { margin-top: var(--space-2); font-weight: 700; }
+.wiki-content :deep(dd) {
+  margin: 0 0 var(--space-2) 1.1em;
+  color: var(--text-secondary);
 }
 .wiki-content :deep(.wiki-heading) { scroll-margin-top: var(--space-4); }
 .detail-actions {

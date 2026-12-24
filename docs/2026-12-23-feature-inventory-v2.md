@@ -229,4 +229,55 @@
 - 导入在管理员项目下留下的测试数据：`浏览器收藏夹` 笔记本 2 篇笔记（`kb-3625f18b1a48`，r1→r4 的更新链）；未删除（属用户数据操作，保留可审计）。
 - `notes-memora-version.yaml`（真机执行恢复写操作）未单独复跑：恢复链路未改动、单测与既有流程兼容；本轮真机只验证了「预览历史版本 + 差异 + 恢复入口可见」，未在真机执行恢复写操作（避免污染既有版本链）。API 层此前已有恢复链路验证记录。
 - 消息检索范围是已加载行，不是服务端全量。
-- WIKI 目录：标题锚点 `wiki-h-<n>` 与 TOC 数据由单测覆盖；目录按钮在 Playwright 模拟中存在；**目录浮层打开与点击滚动跳转未做自动化验证**（推断可行：`scrollIntoView` 到锚点）。生产真机同步的笔记是纯文本单段，无标题可生成目录（`toc.length ≤ 1` 不显示目录按钮，属预期）。
+- WIKI 目录：标题锚点 `wiki-h-<n>` 与 TOC 数据由单测覆盖；目录按钮在 Playwright 模拟中存在；**目录浮层打开与点击滚动跳转未做自动化验证**（推断可行：`scrollIntoView` 到锚点）。生产真机同步的笔记是纯文本单段，无标题可生成目录（`toc.length ≤ 1` 不显示目录按钮，属预期）。**（2026-12-24 已在 §8.5 `notes-memora-wiki.yaml` 补上真机验证：目录浮层 6 章、点击跳转可见。）**
+
+## 8. 第三轮（2026-12-24）：知识库管理与阅读形态优化（WIKI 排版）
+
+> 需求来源：用户要求——继续进行测试与验证，优化知识库的管理与阅读形态，要求有条理、符合人类的阅读习惯。
+> 配套规范更新：[UI 规范 11 · 第一波极简与二次展开](./UI规范/11-第一波极简与二次展开.md) v2.2。
+
+### 8.1 真实数据核查（修复前，事实）
+
+- 生产 `GET /api/memora/notes/structure`：2 个笔记本（`浏览器收藏夹` → `kb-3625f18b1a48`，2 篇；`手记` → `kb-cafcdcb1defb`，2 篇）。
+- `GET /api/memora/notes/nb-8cddbe8787fb`（「浏览器收藏夹分析报告」，html 1196 字符 / plain 466 字符）含 3 个 `<table>`（指标 / 分类归纳 / 高频域名），正文以 `<h1>浏览器收藏夹分析报告</h1>` 开头。
+- **修复前实测**（Node 用真实 HTML 跑 `renderWikiContent`）：`…<h2>一、总体概览</h2>指标数值书签总数1 条去重后 URL1 条…`——`table/thead/tbody/tr/th/td` 不在白名单被整段剥掉，表格粘成不可读文本；同时详情页大标题与正文 `<h1>` 重复、目录首项也是该标题。
+- `GET /api/memora/notes/nb-7ca2f7d76577`（「收藏夹分类 · 未分类」，html 233 字符）正文以 `<h1>未分类</h1>` 开头——页面标题尾段与正文 H1 重复。
+
+### 8.2 本轮改动（`frontend/src/features/notes/`）
+
+| 项 | 内容 | 类别 |
+|---|---|---|
+| 表格渲染 | `wiki-content.ts` 白名单新增 `table/thead/tbody/tfoot/tr/th/td/caption/dl/dt/dd/sup/sub/div`；`table` 输出 `<div class="wiki-table-wrap"><table>` … `</table></div>`（未闭合表格在收尾处同样补齐）；仍丢弃全部属性、链接只放行 http/https/mailto | 事实（单测 + 生产 HTML 渲染 + 真机） |
+| 容器块压平 | `section/article/header/footer/main/aside/nav/figure/figcaption/address/center/form/fieldset/details/summary` 统一映射为块级 `div`，块间不再粘连 | 事实（单测 + 真机） |
+| 容错 | 关闭标签时顺带补齐其上方未闭合的标签；非 void 自闭合标签输出 `<tag></tag>` | 事实（单测） |
+| 标题去重 | `renderWikiContent(html, plain, { title })`：TOC 首标题规范化后等于页面标题（或等于 `A · B` 分段标题的尾段）时，从正文与目录去掉该标题；其余标题锚点 id 不变（从 `wiki-h-2` 起仍可跳转） | 事实（单测 + 生产真实 HTML + 真机） |
+| 阅读元信息 | 详情 `.detail-meta` 新增 `data-testid="memora-detail-reading"`：字数（去空白字符数）+ 预计阅读时长（约 350 字/分钟，最少 1 分钟）；新 i18n key `memoraNotes.detail.readingMeta` 9 语种真译 | 事实（真机截图 `378 字 · 约 2 分钟`） |
+| 阅读排版 | `.wiki-content`：正文 `--text-md` 15px / 行高 1.8；`h2` 16px + 底部分隔线、`h3` 15px；首/末块去外边距；列表标记品牌色；表格 `--text-smd` 13px、表头 `--bg-subtle` 且不换行、行底 1px `--border`、`tbody` 末行去底线；单元格 `word-break: keep-all; overflow-wrap: normal`（防止「未分类」「100.0%」被从词中间拆行），超宽交 `.wiki-table-wrap` 横滚 | 事实（`test:styles` + 真机两轮截图对比） |
+| 管理形态 | 沿用 v2.1：笔记本横排常驻 + 排序（最近 / 标题）+ 生命周期、标签二次展开；列表行标题 / r 版本 / 定位 / 生命周期 / 更新时间 / 标签。本轮未改列表结构（后端列表行不含正文，无法给列表摘要） | 事实（未改动） |
+
+### 8.3 测试与门禁（2026-12-24）
+
+- 单测：`wiki-content.test.mjs` **13/13**（原 7 + 新 6：表格结构与防粘连、未闭合表格收尾、容器压平、首标题去重、规范化/分段标题匹配、纯文本回退去重）。
+- 生产真实 HTML 离线渲染：报告篇 TOC 6 项（`wiki-h-2..7`）、`wiki-table-wrap` 3 处、`/指标数值/` 不再命中；分类篇 H1 去重后 TOC 3 项。
+- 门禁：`vue-tsc --noEmit` rc=0；`npm run test:styles` 99/99；`check:test-coverage` 462/462；`check:maestro-flows` OK；`ia-smoke` 32/32。i18n 既有欠账（`knowledge.*` 等）未变化，新 key `readingMeta` 在 `check-i18n-keys` / `check-i18n-translated` 输出中 0 命中。
+
+### 8.4 部署（2026-12-24）
+
+- Web k3s（同源构建 `VITE_API_BASE= MOBILE_ALLOW_EMPTY_API_BASE=1`）：
+  - 首版 **`k3s-p1-20261224a`**（`assets/index-D-iPUitY.js`）→ 真机截图发现多列表格折词 →
+  - 修 `.wiki-content th/td` 断词后重发 **`k3s-p1-20261224b`**（`assets/index-B5uTln49.js`）；`deploy-k3s.sh apply` + `verify` 全部门禁通过；`https://openpocket.itestu.cn/` 与 `192.168.31.240:30082` 均引用 `assets/index-B5uTln49.js`。
+- APK：`build-mobile.mjs android prod` 两次构建（首版 bundle `index-hnS35OJw.js`，终版 `index-CWnr3HTw.js`）；`verify-apk-bundle.mjs 'wiki-table-wrap'` 命中 `MemoraNotesView-*.js`；`gradlew assembleDebug` 成功；`hyperos-install.sh` 两次安装成功到 Redmi `4c308e2e`。
+
+### 8.5 真机 Maestro 证据（2026-12-24）
+
+- 新增 `.maestro/notes-memora-wiki.yaml`（知识 tab → 个人知识库 → 「浏览器收藏夹分析报告」→ 阅读元信息 → 首章节 → 指标表 → 分类归纳表 → 目录 → 点「五、质量检查」跳转）：
+  - 首轮（k3s-a / APK 首版）：**3/3 Passed in 1m 1s**。截图确认：详情页大标题只出现一次（正文以「来源：…」开始）、元信息 `378 字 · 约 2 分钟`、「一、总体概览」下为真实两列表格（表头灰底、行分隔线）、目录浮层 6 章、点「五、质量检查」后 `未发现明显问题` 可见；**截图暴露缺陷**：分类归纳表把「未分类」「100.0%」「example.com」从词中间折行。
+  - 修断词后复跑（k3s-b / APK 终版）：**3/3 Passed in 1m 8s**。截图 `notes-memora-wiki-01b-table2.png` 确认「未分类 / 1 / 100.0% / 其他 1」完整成行，第 5 列「主要域名」超出屏幕时出现横向滚动条（可滑动查看完整列）。
+- 回归（同一终版 APK，顺序执行）：`notes-memora.yaml` **3/3 Passed in 1m 11s**；`notes-memora-diff.yaml` **3/3 Passed in 1m 2s**；`notes-memora-bookmarks.yaml` **3/3 Passed in 1m 29s**。四条知识库真机流合计 12/12 通过。
+
+### 8.6 未验证 / 边界
+
+- 生产现有数据仅 1 篇含表格笔记（3 个表，均为短值列）；**长文本单元格表格、嵌套表格、多行表头**仅单测覆盖结构，未用真实数据真机验证。
+- 横向滚动条的「手势滑动查看右列」未在真机自动化中执行（Maestro 文本判据无法断言列内容），仅截图确认存在滚动指示。
+- 历史版本快照经生产 API 核对带 `title`（`?revision=3` 返回 title/html/plain），去重逻辑与当前版本一致；`notes-memora-diff.yaml` 回归通过，但未对历史版本里含表格的旧稿单独截图核对。
+- 既有门禁欠账（`check:i18n` / `check:i18n-translated` / `check:icons` / `check:dead-api`）与 HEAD 一致，不属本轮改动范围。

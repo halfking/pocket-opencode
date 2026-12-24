@@ -1,12 +1,18 @@
 /**
- * WIKI 内容渲染与版本对比（2026-12-23）。
+ * WIKI 内容渲染与版本对比（2026-12-23，2026-12-24 补充表格/容器块/标题去重）。
  *
  * 目标：把 memora 笔记的 `html` / `plain_text` 变成移动端可读的 WIKI 排版，
  * 同时保证 XSS 安全（不直接 v-html 不可信字符串）：
  *
  *  - `renderWikiContent` 走**白名单**标签（p/br/strong/b/em/i/u/s/ul/ol/li/
- *    h1-h6/a/code/pre/blockquote/hr），丢弃 script/style 等危险元素及其内容；
+ *    h1-h6/a/code/pre/blockquote/hr/table/thead/tbody/tfoot/tr/th/td/caption/
+ *    dl/dt/dd/sup/sub），丢弃 script/style 等危险元素及其内容；
+ *    表格包一层 `.wiki-table-wrap` 横向滚动（memora 收藏夹报告的「指标/数值」
+ *    表格此前会被整段剥掉标签、粘成读不通的一串）；
+ *    语义容器（div/section/article/figure…）压平为块级 div，避免块间文字粘连；
  *    标题自动生成锚点 id 并产出目录（TOC），供移动端「目录」面板定位跳转；
+ *  - 传入 `opts.title` 时，若首个标题与页面标题一致则从正文与目录中去掉，
+ *    避免详情页「大标题 + 正文 H1」重复；
  *  - 非 http(s)/mailto 链接不保留 href（javascript: 等被剥成无链接文本）；
  *  - 没有 HTML 时把纯文本按段落渲染（支持 `# 标题` 行生成目录）；
  *  - `diffWikiText` 给出旧版本 → 当前版本的行级差异（LCS），用于「同一知识的
@@ -27,6 +33,11 @@ export interface WikiRendered {
   toc: WikiTocItem[]
 }
 
+export interface WikiRenderOptions {
+  /** 详情页标题：与正文首个标题一致时去掉正文里的重复标题。 */
+  title?: string | null
+}
+
 export type WikiDiffType = 'same' | 'added' | 'removed'
 
 export interface WikiDiffLine {
@@ -37,6 +48,14 @@ export interface WikiDiffLine {
 const ALLOWED_TAGS = new Set([
   'p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li',
   'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'code', 'pre', 'blockquote', 'hr',
+  'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption',
+  'dl', 'dt', 'dd', 'sup', 'sub', 'div',
+])
+// 语义容器压平为块级 div（div 默认 block，块与块之间天然分行，不会把文字粘在一起）。
+const CONTAINER_BLOCK_TAGS = new Set([
+  'section', 'article', 'header', 'footer', 'main', 'aside', 'nav',
+  'figure', 'figcaption', 'address', 'center', 'form', 'fieldset',
+  'details', 'summary',
 ])
 const DROP_CONTENT_TAGS = new Set(['script', 'style', 'template', 'iframe', 'object', 'embed', 'noscript', 'svg', 'math'])
 const HEADING_RE = /^h([1-6])$/
@@ -86,11 +105,46 @@ function extractHref(attrs: string): string {
  * 把 memora 的 HTML（或纯文本）渲染为安全的 WIKI HTML + 目录。
  * 标题 id 固定为 `wiki-h-<n>`（按出现顺序），目录与正文一一对应。
  */
-export function renderWikiContent(html?: string | null, plainFallback?: string | null): WikiRendered {
+export function renderWikiContent(
+  html?: string | null,
+  plainFallback?: string | null,
+  opts?: WikiRenderOptions,
+): WikiRendered {
   const raw = (html || '').trim()
   const hasMarkup = /<[a-zA-Z][^>]*>/.test(raw)
-  if (raw && hasMarkup) return renderHtml(raw)
-  return renderPlain(raw || plainFallback || '')
+  const rendered = raw && hasMarkup ? renderHtml(raw) : renderPlain(raw || plainFallback || '')
+  return dedupeTitleHeading(rendered, opts?.title)
+}
+
+/** 关闭标签输出：table 需要一并收掉外层横向滚动容器。 */
+function closeTagOut(tag: string): string {
+  return tag === 'table' ? '</table></div>' : `</${tag}>`
+}
+
+function normalizeHeadingText(s: string): string {
+  return decodeBasicEntities(s || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+/**
+ * 正文首个标题与详情页标题重复时去掉正文标题（保留其余标题的锚点 id 不变），
+ * 避免「大标题 + 正文 H1」重复且目录首项无意义。
+ */
+function dedupeTitleHeading(res: WikiRendered, title?: string | null): WikiRendered {
+  const target = normalizeHeadingText(title || '')
+  if (!target || res.toc.length === 0) return res
+  // 允许「A · B」这类分段标题：正文 H1 等于最后一段（如「收藏夹分类 · 未分类」→「未分类」）也算重复。
+  const parts = target.split(/\s*[·•|/—–:：]\s*|\s+-\s+/).map((s) => s.trim()).filter(Boolean)
+  const matchesTitle = (heading: string) => heading === target || (parts.length > 1 && heading === parts[parts.length - 1])
+  const first = res.toc[0]
+  if (!matchesTitle(normalizeHeadingText(first.text))) return res
+  const re = new RegExp(`<h${first.level} id="${first.id}" class="wiki-heading">[\\s\\S]*?</h${first.level}>`)
+  const html = res.html.replace(re, '')
+  if (html === res.html) return res
+  return { html, toc: res.toc.slice(1) }
 }
 
 function renderHtml(raw: string): WikiRendered {
@@ -142,39 +196,52 @@ function renderHtml(raw: string): WikiRendered {
       if (!selfClose) dropStack.push(tag)
       continue
     }
-    if (!ALLOWED_TAGS.has(tag)) continue
+    // 语义容器（section/article/figure…）统一压平为块级 div，保证块间分行。
+    const renderTag = CONTAINER_BLOCK_TAGS.has(tag) ? 'div' : tag
+    if (!ALLOWED_TAGS.has(renderTag)) continue
 
     if (closing) {
-      if (VOID_TAGS.has(tag)) continue
-      const hm = HEADING_RE.exec(tag)
+      if (VOID_TAGS.has(renderTag)) continue
+      const hm = HEADING_RE.exec(renderTag)
       if (hm) {
         flushHeading()
       }
-      // 容忍不配对的闭合标签：只在栈顶确实是该标签时才输出。
-      const idx = openTags.lastIndexOf(tag)
+      // 容忍不配对的闭合标签：只在栈里确实存在该标签时才输出，并顺带补齐其上方未闭合的标签。
+      const idx = openTags.lastIndexOf(renderTag)
       if (idx >= 0) {
+        for (let i = openTags.length - 1; i > idx; i--) out += closeTagOut(openTags[i])
+        out += closeTagOut(renderTag)
         openTags.length = idx
-        out += `</${tag}>`
       }
       continue
     }
 
-    if (VOID_TAGS.has(tag)) {
-      out += `<${tag}>`
+    if (VOID_TAGS.has(renderTag)) {
+      out += `<${renderTag}>`
+      continue
+    }
+    if (selfClose) {
+      out += `<${renderTag}></${renderTag}>`
       continue
     }
 
-    const hm = HEADING_RE.exec(tag)
+    const hm = HEADING_RE.exec(renderTag)
     if (hm) {
       flushHeading()
       const id = `wiki-h-${++headingSeq}`
       currentHeading = { id, level: Number(hm[1]), text: '' }
-      out += `<${tag} id="${id}" class="wiki-heading">`
-      openTags.push(tag)
+      out += `<${renderTag} id="${id}" class="wiki-heading">`
+      openTags.push(renderTag)
       continue
     }
 
-    if (tag === 'a') {
+    if (renderTag === 'table') {
+      out += '<div class="wiki-table-wrap"><table>'
+      openTags.push('table')
+      continue
+    }
+
+    if (renderTag === 'a') {
       const href = safeWikiHref(extractHref(attrs))
       if (href) {
         out += `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">`
@@ -182,14 +249,14 @@ function renderHtml(raw: string): WikiRendered {
         out += '<a class="wiki-link-plain">'
       }
     } else {
-      out += `<${tag}>`
+      out += `<${renderTag}>`
     }
-    openTags.push(tag)
+    openTags.push(renderTag)
   }
   flushHeading()
   // 收尾补齐未闭合的标签，避免浏览器把后续 UI 吞进当前块。
   for (let i = openTags.length - 1; i >= 0; i--) {
-    out += `</${openTags[i]}>`
+    out += closeTagOut(openTags[i])
   }
   return { html: out, toc }
 }

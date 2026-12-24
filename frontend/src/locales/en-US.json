@@ -794,6 +794,7 @@
       "untitled": "(Untitled)",
       "locate": "Location: ",
       "updated": "Updated {time}",
+      "readingMeta": "{chars} chars · ~{minutes} min read",
       "noContent": "(No content)",
       "historyTitle": "Version history",
       "historyLoading": "Loading versions…",

@@ -40,6 +40,69 @@ test('WIKI 渲染：没有 HTML 时纯文本按段落渲染并识别 # 标题', 
   assert.match(r.html, /<p>第一段<br>第二行<\/p>/)
 })
 
+test('WIKI 渲染：表格保留结构并包一层横向滚动容器', () => {
+  const r = renderWikiContent(
+    '<h2>一、总体概览</h2><table><thead><tr><th>指标</th><th>数值</th></tr></thead>' +
+      '<tbody><tr><td>书签总数</td><td>1 条</td></tr></tbody></table>',
+  )
+  assert.match(
+    r.html,
+    /<div class="wiki-table-wrap"><table><thead><tr><th>指标<\/th><th>数值<\/th><\/tr><\/thead>/,
+  )
+  assert.match(r.html, /<tr><td>书签总数<\/td><td>1 条<\/td><\/tr><\/tbody><\/table><\/div>/)
+  assert.doesNotMatch(r.html, /<\/th>数值|指标数值/)
+  assert.deepEqual(r.toc.map((x) => x.text), ['一、总体概览'])
+})
+
+test('WIKI 渲染：未闭合表格在收尾处补齐滚动容器关闭标签', () => {
+  const r = renderWikiContent('<table><tr><td>A</td></tr>')
+  assert.match(
+    r.html,
+    /^<div class="wiki-table-wrap"><table><tr><td>A<\/td><\/tr><\/table><\/div>$/,
+  )
+})
+
+test('WIKI 渲染：语义容器压平为 div，块之间不粘连', () => {
+  const r = renderWikiContent(
+    '<section><p>第一段</p></section><article><p>第二段</p></article><figure><figcaption>图注</figcaption></figure>',
+  )
+  assert.match(r.html, /<div><p>第一段<\/p><\/div><div><p>第二段<\/p><\/div>/)
+  assert.match(r.html, /<div><div>图注<\/div><\/div>/)
+  assert.doesNotMatch(r.html, /section|article|figure|figcaption/i)
+})
+
+test('WIKI 渲染：正文首个标题与详情页标题一致时去重，其余锚点不变', () => {
+  const r = renderWikiContent(
+    '<h1>浏览器收藏夹分析报告</h1><p>来源：书签导出</p><h2>一、总体概览</h2><p>x</p>',
+    null,
+    { title: '浏览器收藏夹分析报告' },
+  )
+  assert.doesNotMatch(r.html, /<h1/)
+  assert.match(r.html, /<p>来源：书签导出<\/p>/)
+  assert.match(r.html, /<h2 id="wiki-h-2" class="wiki-heading">一、总体概览<\/h2>/)
+  assert.deepEqual(r.toc, [{ id: 'wiki-h-2', level: 2, text: '一、总体概览' }])
+})
+
+test('WIKI 渲染：标题不一致或含实体时按规范化文本比较', () => {
+  const keep = renderWikiContent('<h1>另一个标题</h1><p>x</p>', null, { title: '报告' })
+  assert.match(keep.html, /<h1 id="wiki-h-1"/)
+  assert.equal(keep.toc.length, 1)
+
+  const strip = renderWikiContent('<h1>A &amp; B</h1><h2>细节</h2>', null, { title: 'A & B' })
+  assert.doesNotMatch(strip.html, /<h1/)
+  assert.deepEqual(strip.toc, [{ id: 'wiki-h-2', level: 2, text: '细节' }])
+
+  const segment = renderWikiContent('<h1>未分类</h1><p>x</p><h2>分类分析</h2>', null, { title: '收藏夹分类 · 未分类' })
+  assert.doesNotMatch(segment.html, /<h1/)
+  assert.deepEqual(segment.toc, [{ id: 'wiki-h-2', level: 2, text: '分类分析' }])
+})
+
+test('WIKI 渲染：纯文本回退同样支持标题去重', () => {
+  const r = renderWikiContent('', '# 报告\n正文\n\n## 细节\n内容', { title: '报告' })
+  assert.doesNotMatch(r.html, /<h1/)
+  assert.deepEqual(r.toc, [{ id: 'wiki-h-2', level: 2, text: '细节' }])
+})
+
 test('safeWikiHref 只放行 http/https/mailto', () => {
   assert.equal(safeWikiHref('https://a.b/c'), 'https://a.b/c')
   assert.equal(safeWikiHref('mailto:a@b.c'), 'mailto:a@b.c')

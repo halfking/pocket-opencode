@@ -1,0 +1,102 @@
+# Maestro 真机功能流 · 知识库 WIKI 阅读形态（2026-12-24）
+#
+# 覆盖（知识管理与阅读形态优化）：
+#   ① 记忆库列表 → 打开「浏览器收藏夹分析报告」详情
+#   ② 详情页有阅读元信息（字数 · 预计阅读时长）
+#   ③ 正文标题去重（页面大标题不重复出现在正文）且章节结构可读
+#   ④ 表格按行/单元格渲染，且旧版「指标数值」粘连文本不再出现
+#   ⑤ 「目录」面板列出章节，点击章节可跳转并看到对应正文
+#
+# 前置：
+#   · 生产环境已有「浏览器收藏夹」笔记本与「浏览器收藏夹分析报告」笔记
+#   · 走 scripts/maestro-run.mjs 启动（preflight 登录 + 解锁）
+appId: com.kaixuan.opencode.pocket
+---
+- extendedWaitUntil:
+    visible: ".*打开菜单.*|.*Open menu.*"
+    timeout: 60000
+
+- tapOn: "知识|Knowledge"
+- extendedWaitUntil:
+    visible: ".*全部笔记.*|.*新建笔记.*|.*录音记一笔.*|.*解锁本地数据.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+- runFlow:
+    when:
+      visible: ".*全部笔记.*"
+    commands:
+      - tapOn: "全部笔记"
+- extendedWaitUntil:
+    visible: ".*打开记忆库.*|.*同步到记忆库.*"
+    timeout: 25000
+- tapOn: "打开记忆库"
+- extendedWaitUntil:
+    visible: ".*共 \\d+ 条笔记.*|.*加载记忆库失败.*"
+    timeout: 30000
+
+# 进入「浏览器收藏夹分析报告」详情（列表较长时先滚到可见）
+- scrollUntilVisible:
+    element:
+      text: ".*浏览器收藏夹分析报告.*"
+    direction: DOWN
+    timeout: 20000
+- tapOn: ".*浏览器收藏夹分析报告.*"
+- extendedWaitUntil:
+    visible: ".*定位：.*|.*加载笔记详情失败.*"
+    timeout: 20000
+- takeScreenshot: "notes-memora-wiki-00-detail"
+
+# 阅读元信息：字数 · 约 N 分钟
+- assertVisible: ".*字 · 约 \\d+ 分钟.*"
+
+# 标题去重后的首个章节标题可见
+- assertVisible: ".*一、总体概览.*"
+
+# 表格渲染：滚动到指标表格，确认「指标数值」不再粘连成一段文字
+- scrollUntilVisible:
+    element:
+      text: ".*书签总数.*"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: ".*书签总数.*"
+- assertNotVisible: ".*指标数值.*"
+- takeScreenshot: "notes-memora-wiki-01-table"
+
+# 多列表格（分类归纳）：确认短值不被从词中间折断
+- scrollUntilVisible:
+    element:
+      text: ".*二、分类归纳.*"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: "notes-memora-wiki-01b-table2"
+
+# 打开目录面板，目录应列出各章节
+- scrollUntilVisible:
+    element:
+      text: "目录"
+    direction: UP
+    timeout: 15000
+- tapOn: "目录"
+- extendedWaitUntil:
+    visible: ".*二、分类归纳.*|.*这篇笔记没有标题.*"
+    timeout: 15000
+- assertVisible: ".*二、分类归纳.*"
+- assertVisible: ".*五、质量检查.*"
+- takeScreenshot: "notes-memora-wiki-02-toc"
+
+# 点目录项跳转：目录关闭并滚到「五、质量检查」对应正文
+- tapOn: ".*五、质量检查.*"
+- extendedWaitUntil:
+    visible: ".*未发现明显问题.*"
+    timeout: 15000
+- assertVisible: ".*未发现明显问题.*"
+- takeScreenshot: "notes-memora-wiki-03-jump"

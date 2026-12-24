@@ -794,6 +794,7 @@
       "untitled": "（无标题）",
       "locate": "定位：",
       "updated": "更新 {time}",
+      "readingMeta": "{chars} 字 · 约 {minutes} 分钟",
       "noContent": "（无正文）",
       "historyTitle": "版本历史",
       "historyLoading": "加载历史版本…",
