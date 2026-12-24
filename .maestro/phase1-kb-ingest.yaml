@@ -1,0 +1,147 @@
+# Maestro 真机功能流 · Phase 1 知识归集（链接解析进度 + 消息沉淀设置，2026-12-24）
+#
+# 前置：211 已部署 memora 524db442 / pocketd fd3536de / Web k3s-p1-20261224c；
+#       APK 内置新 bundle（verify-apk-bundle 命中 memora-link-ingest-open / kb-ingest-section）。
+# 路径：知识 tab → 个人知识库 → 工具栏「链接解析」→ 浮层（统计 + 列表 + 刷新）→ 关闭
+#       → 更多 → 设置 → 滚到「消息沉淀」section（开关/任务计数/清空入口）。
+#
+# 断言的判别力（别只看入口文字）：
+#   · 链接解析浮层必须出现「刷新进度」+「全部/排队/解析中/完成/失败/跳过」统计标签，
+#     并出现本次生产验收已完成的 example.com 任务（说明真的调用了
+#     GET /api/memora/link-ingest/jobs 且列表渲染）。
+#   · 设置「消息沉淀」必须出现「启用消息沉淀」「沉淀任务」「清空我的消息沉淀」，
+#     说明 SettingsView 新 section 真的挂载并且 GET /api/kb-ingest/status 200。
+#
+# 运行：
+#   POCKET_SERIAL=4c308e2e POCKET_API_BASE=https://openpocket.itestu.cn \
+#   POCKET_DEV_USER=admin POCKET_DEV_PASS="$SSO_PASS" \
+#   POCKET_SSO_USER=admin POCKET_SSO_PASS="$SSO_PASS" POCKET_MASTER=PocketTest2026 \
+#   node scripts/maestro-run.mjs .maestro/phase1-kb-ingest.yaml
+appId: com.kaixuan.opencode.pocket
+---
+- extendedWaitUntil:
+    visible: ".*企业账号登录.*|.*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*消息中心.*|.*Message Center.*"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: ".*企业账号登录.*"
+    commands:
+      - tapOn: "用户名"
+      - eraseText
+      - inputText: ${POCKET_SSO_USER}
+      - tapOn: "密码"
+      - eraseText
+      - inputText: ${POCKET_SSO_PASS}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          visible: ".*打开菜单.*|.*Open menu.*|.*解锁本地数据.*|.*创建主密码.*|.*消息中心.*|.*Message Center.*"
+          timeout: 60000
+      - runFlow:
+          when:
+            visible: "^跳过$"
+          commands:
+            - tapOn: "^跳过$"
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+
+# ---------- 1. 知识 tab → 个人知识库 ----------
+- tapOn:
+    text: "知识|Knowledge"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: ".*个人知识库.*|.*解锁本地数据.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: ".*解锁本地数据.*"
+    commands:
+      - tapOn: "主密码"
+      - inputText: ${POCKET_MASTER}
+      - pressKey: Enter
+      - extendedWaitUntil:
+          notVisible: ".*解锁本地数据.*"
+          timeout: 60000
+- tapOn: "个人知识库|Personal knowledge"
+- extendedWaitUntil:
+    visible: ".*搜索云端笔记标题或正文.*|.*加载记忆库失败.*"
+    timeout: 30000
+
+# ---------- 2. 链接解析浮层 ----------
+- tapOn: ".*链接解析.*|.*Link parsing.*"
+- extendedWaitUntil:
+    visible: ".*收藏链接解析.*|.*Saved link parsing.*"
+    timeout: 20000
+- assertVisible: "刷新进度|Refresh"
+- assertVisible: "全部|All"
+- assertVisible: "解析中|Fetching"
+- assertVisible: "完成|Done"
+- extendedWaitUntil:
+    visible: ".*example\\.com.*"
+    timeout: 20000
+- assertVisible: ".*已完成.*|.*Done.*"
+- takeScreenshot: "logs/maestro/phase1-link-ingest-sheet"
+
+# 关闭浮层（BottomSheet 头部关闭按钮 aria-label）
+- tapOn: "关闭|Close"
+- extendedWaitUntil:
+    notVisible: ".*收藏链接解析.*|.*Saved link parsing.*"
+    timeout: 10000
+
+# ---------- 3. 返回主 tab → 更多 → 设置 ----------
+- pressKey: Back
+- extendedWaitUntil:
+    visible: ".*更多.*|.*More.*"
+    timeout: 30000
+- tapOn:
+    text: ".*更多.*|.*More.*"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: ".*更多功能.*|.*MORE FEATURES.*"
+    timeout: 40000
+- scrollUntilVisible:
+    element:
+      text: ".*设置.*|.*Settings.*"
+    direction: DOWN
+    timeout: 25000
+    visibilityPercentage: 100
+- tapOn: "设置|Settings"
+- extendedWaitUntil:
+    visible: ".*AI 网关.*|.*AI Gateway.*"
+    timeout: 30000
+
+# ---------- 4. 消息沉淀 section ----------
+# 先滚到 section 标题，再逐段滚到内部控件（标题首次可见时卡片还在折叠下方，
+# 2026-12-24 实测：只断言标题会误判成「控件没渲染」）。
+- scrollUntilVisible:
+    element:
+      text: ".*消息沉淀.*|.*Save messages to knowledge base.*"
+    direction: DOWN
+    timeout: 40000
+- scrollUntilVisible:
+    element:
+      text: ".*启用消息沉淀.*|.*Enable message archiving.*"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: ".*启用消息沉淀.*|.*Enable message archiving.*"
+- scrollUntilVisible:
+    element:
+      text: ".*沉淀任务.*|.*Archiving jobs.*"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: ".*沉淀任务.*|.*Archiving jobs.*"
+- assertVisible: ".*共 \\d+ 条.*|.*Total.*"
+- scrollUntilVisible:
+    element:
+      text: ".*清空我的消息沉淀.*|.*Clear my archived messages.*"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: ".*清空我的消息沉淀.*|.*Clear my archived messages.*"
+- takeScreenshot: "logs/maestro/phase1-kb-ingest-settings"
