@@ -290,11 +290,11 @@ CREATE INDEX IF NOT EXISTS idx_kb_ingest_due ON kb_ingest_jobs(state, next_attem
 ### 3.6 开关、范围与敏感过滤
 
 - **每用户设置**（新增 `GET/PUT /api/kb-ingest/settings` 或复用现有设置存储）：★ 2026-12-25 订正：原写 `/api/settings/kb-ingest`——Phase 1b 实施端点为 `/api/kb-ingest/settings`（`backend/internal/server/server.go:897`）。
-  - `enabled`（总开关，默认建议 **关** 或 **仅元数据** 二选一，需拍板见 §7）；
+  - `enabled`（总开关，默认建议 **关** 或 **仅元数据** 二选一，需拍板见 §7）；★ 2026-12-26 订正：Phase 1b 实施默认 **开**（`kbingest.DefaultSettings()` 的 `Enabled: true`），§7 决策点 2 已按「默认开启」落地。
   - `sources`: `{email: bool, rss: bool, notification: bool}`；★ 2026-12-25 订正：Phase 1b 实施为三个平铺字段 `email_enabled` / `rss_enabled` / `notification_enabled`（`backend/internal/kbingest/store.go` 的 `Settings`）。
   - `email_body`: `metadata | cached_body | fetch_body`（默认 `metadata` 或 `cached_body`，需拍板）；★ 2026-12-25 订正：Phase 1b 实施只支持 `cached_body` / `metadata` 两值（无 `fetch_body`），默认 `cached_body`（`kbingest.DefaultSettings()`）。
-  - `backfill_days`（回填窗口，如 30/90/all；超窗不回填）；
-  - `exclude_sender_domains` / `exclude_kinds`；
+  - `backfill_days`（回填窗口，如 30/90/all；超窗不回填）；★ 2026-12-26 订正：Phase 1b 实施默认 **90** 天，`0` = 全量历史，上限 3650（`kbingest` 的 `defaultBackfillDays` / `maxBackfillDays`，校验见 `ValidateSettings`）。
+  - `exclude_sender_domains` / `exclude_kinds`；★ 2026-12-26 订正：Phase 1b **未实现**——`kbingest.Settings` 无这两个字段（现仅 `enabled` / `email_enabled` / `rss_enabled` / `notification_enabled` / `email_body` / `backfill_days` / `sensitive_filter` / `cleared_at`），用户级排除项仍待后续。
 - **敏感过滤**：默认不沉淀/仅元数据的模式：验证码/OTP（主题或正文命中正则如 `验证码|OTP|verification code|password reset|密码重置`）、银行/支付校验类；用户可配置；命中时只写标题+来源链接+「敏感内容未入库」，不写正文；日志不打印正文；
 - **默认排除**：邮件 trash/deleted（`deleted_at` 非零或文件夹为 trash）、已清空正文且策略为仅元数据；通知中 `user_id` 为空/他人的行；RSS 已删除条目（若实现删除同步）。
 
@@ -431,7 +431,7 @@ CREATE INDEX IF NOT EXISTS idx_kb_ingest_due ON kb_ingest_jobs(state, next_attem
 ## 7. 待拍板决策点
 
 1. **「收藏的链接」范围**：仅浏览器收藏夹，还是同时含 RSS 详情页「已收藏」条目？（建议先浏览器书签，RSS 收藏复用同管道放二期）
-2. **消息沉淀默认值**：默认开启还是默认关闭由用户启用？邮件正文默认 `metadata`（标题/发件人/摘要/链接）还是 `cached_body`（含加密缓存正文）？正文回源 IMAP 是否允许（默认建议不允许）？
+2. **消息沉淀默认值**：默认开启还是默认关闭由用户启用？邮件正文默认 `metadata`（标题/发件人/摘要/链接）还是 `cached_body`（含加密缓存正文）？正文回源 IMAP 是否允许（默认建议不允许）？★ 2026-12-26 订正：Phase 1b 已落地并按「默认开启 / `cached_body`（不回源 IMAP）/ 敏感过滤开 / 回填 90 天」实现（`backend/internal/kbingest/store.go` 的 `DefaultSettings()`，其注释亦标注「方案 §7 已确认」）。
 3. **同用户多 workspace**：个人知识库按用户合并（带 workspace 标签，默认）还是按 workspace 拆项目（严格隔离，需迁移）？
 4. **删除级联**：源消息删除/清空后，知识库笔记归档/删除/保留，默认选哪种？是否允许「清空我的沉淀」一键清空？
 5. **收藏链接笔记归属笔记本**：新建「网页收藏」独立笔记本，还是并入现有「浏览器收藏夹」？总览/分类索引笔记是否保留（建议保留）？
