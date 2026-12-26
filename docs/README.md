@@ -11,7 +11,12 @@
 - **[审计图表总结（HTML）](audit-summary-2026-12-05.html)** (2026-12-05) - 上审计的可视化摘要：3→15 PASS 对照图、六项接线根因分布、切换实录与遗留风险
 - **[两周审计报告](TWO_WEEK_AUDIT_2026-11-27.md)** (2026-11-27) - 2026-11-27 两周审计
 ★ 2026-12-04 订正：本节原只列 2026-11-14 一条，而 `docs/` 根目录最新文档已到 **2026-11-27**
-（`git ls-files docs/TWO_WEEK_AUDIT_2026-11-27.md` 已入库）；另 105 篇根级 md 中有 **79 篇**未被本索引提及。
+（`git ls-files docs/TWO_WEEK_AUDIT_2026-11-27.md` 已入库）；另 **107** 篇根级 md 中有 **72** 篇未被本索引提及。
+  ★ 2026-12-27 订正：本行三个数字都对齐到当前 HEAD（`978c2f61`）—— ①总数原写 **105**，实测 `git ls-tree -r --name-only HEAD docs/`
+  取根级 `.md`（含 `docs/README.md` 自身）为 **107**（其后新增 `2026-12-23-feature-inventory-v2.md` 与
+  `2026-12-24-knowledge-ingestion-and-permission-plan.md`）；②「未被提及」原写 **79**，按同口径（文件名在本文出现即算提及）实测为 **78**
+  —— 回到 2026-12-04 的提交 `84630bad` 上复算同样是 78，说明原写的 79 与该口径差 1、不可复现；③本轮补登记 6 篇现行文档
+  （见下方「现行契约与同步规格」）后，未被提及的再减 6 ⇒ **78 − 6 = 72**。
 - **[个人知识库集成方案与实施规划](2026-11-14-knowledge-base-integration-plan.md)** (2026-11-14) - 完整的知识库集成设计方案，包含业界最佳实践分析（Joplin/Trilium/Logseq/AppFlowy）、技术架构设计、API 设计和 6 周实施路线图
 
 ## 现行总览（2026-09-08 三件套）
@@ -64,6 +69,17 @@
 | [2026-08-27-p1.5-ui-declutter.md](2026-08-27-p1.5-ui-declutter.md) · [2026-08-27-ai-chat-and-gateway-management.md](2026-08-27-ai-chat-and-gateway-management.md) | UI 收敛 · AI 对话 / 网关管理 |
 | [2026-07-02-kxmemory-api-contract.md](2026-07-02-kxmemory-api-contract.md) · [2026-07-02-meeting-recording-design.md](2026-07-02-meeting-recording-design.md) | kxmemory API 契约 · 会议录制设计 |
 | [harmonyos-build-and-test.md](harmonyos-build-and-test.md) | HarmonyOS 构建与测试（移动端架构 v2、导航架构、移动端交互优化已 superseded，见 `archive/2026-07/`） |
+
+## 现行契约与同步规格
+
+| 文档 | 说明 |
+|---|---|
+| [pocket-resource-credentials.md](pocket-resource-credentials.md) | 受限 pocket 资源凭据（RedClaw 登录令牌不作普通 bearer 使用；附加资源协议 `POST /api/v1/portal/workspaces/:workspace/resource-token` 单 scope 换取，不放宽普通校验器、不共享管理员角色） |
+| [workspace-authority-delegation.md](workspace-authority-delegation.md) | 工作区授权委派（RedClaw 发现用户 openpocket 工作区并取新成员绑定：`GET /internal/workspace-authority/workspaces`、`GET /internal/workspace-authority/workspaces/{id}/binding`） |
+| [flashcards-contract.md](flashcards-contract.md) | 闪卡模块 v1 **冻结契约**（冻结日 2026-09-18；字段名 / 路由路径 / JSON 形状对并行实现生效；v1 仅本仓原生实现，Anki rslib 集成与 `.apkg` 导入留到 v2） |
+| [gates-local-vs-ci.md](gates-local-vs-ci.md) | 门禁分工：本地 `npm run gates` 与 CI（讲机制不列名单；名单权威只有 `frontend/gates.json`；退出码 0/1/2/3 的契约） |
+| [portal-enex-sync.md](portal-enex-sync.md) | ENEX Markdown 同步（新导入走 notes v2 投影 `format: "markdown"`；附件字节与作者元数据留本机；远端编辑与墓碑保留本机内容） |
+| [portal-mail-client-sync.md](portal-mail-client-sync.md) | 邮件门户客户端同步（账户元数据与邮件摘要投影；远端账户不创建本地收信账户；远端墓碑不删本机正文、附件、译文与凭据） |
 
 ## 入口
 
